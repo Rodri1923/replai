@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 200" role="img" aria-label="ReplAI">
+  <title>ReplAI</title>
+  <!--
+    Lockup horizontal: símbolo + nombre, para el sitio, propuestas y firma de
+    correo. "Repl" en tinta y "AI" en el azul de marca — la diferencia es de
+    color, no de tamaño ni de separación, para que se lea como una sola
+    palabra.
+
+    El símbolo usa la misma estructura que marca/simbolo.svg (mismo "d", sin
+    tocar un número): un grupo interior con el transform original de la
+    figura fuente, dentro de un grupo exterior que solo la ubica y escala
+    dentro de este lockup.
+
+    OJO PARA IMPRENTA: el nombre está como texto, no como curvas. En pantalla
+    funciona, pero para mandar a imprimir hay que abrir este archivo en
+    Figma o Illustrator y convertir el texto a contornos, o el impresor va a
+    ver otra tipografía.
+  -->
+  <g transform="translate(-26.5,-11.1) scale(0.4)">
+    <g transform="translate(0,724) scale(0.1,-0.1)" fill="#0056D6" stroke="none">
+      <path d="M6790 5279 l-65 -20 -1185 -1185 c-652 -652 -1193 -1190 -1202 -1195
+-11 -6 -24 -6 -35 0 -10 5 -198 191 -418 412 -338 340 -408 406 -455 428 -152
+69 -323 8 -400 -143 -32 -63 -35 -77 -34 -150 0 -66 5 -90 25 -128 33 -63
+1175 -1231 1233 -1260 50 -26 144 -28 198 -5 53 22 2724 2701 2756 2764 47 90
+47 214 2 308 -28 58 -101 129 -164 160 -75 37 -170 42 -256 14z"/>
+    </g>
+  </g>
+  <text x="258" y="112"
+        font-family="'Archivo', 'Helvetica Neue', Arial, sans-serif"
+        font-size="92" font-weight="600" letter-spacing="-2.5"
+        dominant-baseline="central">
+    <tspan fill="#1A1D21">Repl</tspan><tspan fill="#0056D6">AI</tspan>
+  </text>
+</svg>
