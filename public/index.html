@@ -1,0 +1,2073 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReplAI — Panel de aprobación (MVP)</title>
+<!-- El SVG es el que usan los navegadores actuales y escala a cualquier
+     densidad de pantalla; los PNG quedan de respaldo para los viejos. -->
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0056D6">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Estética: una única superficie de vidrio color crema, casi opaca, flotando
+     sobre un fondo neutro oscuro, sereno y sin textura — el tono de una
+     herramienta de trabajo, no de una pieza de marketing. Un resplandor muy
+     sutil del azul de marca sostiene la identidad sin competir con el vidrio
+     cálido de encima. Diseño comprometido a un solo mundo visual a propósito
+     — no cambia con el modo claro/oscuro del sistema, igual que una app con
+     identidad de marca propia. */
+  :root{
+    --ink:#1E1912; --muted:#6E6455;
+    --danger:#A8452F; --ok:#4B6B3E;
+    /* Antes "seguimiento" usaba un azul apagado (#3E6280) — con el acento de
+       la interfaz pasando a ser el azul de marca, ese tono quedaba casi
+       idéntico y las dos etiquetas se confundían. Pasa a un verde azulado
+       para seguir leyéndose como "neutro/informativo" sin competir con la
+       marca. */
+    --info:#2B7A73;
+
+    --shell-bg:rgba(250,246,238,.62);
+    --shell-border:rgba(255,255,255,.55);
+    --shell-shadow:inset 0 1px 0 rgba(255,255,255,.5), 0 40px 90px -30px rgba(0,0,0,.55), 0 14px 34px rgba(0,0,0,.28);
+
+    /* Vidrio anidado: cada superficie interna vuelve a esmerilar lo que tiene
+       detrás (la propia superficie exterior, ya esmerilada) en vez de ser un
+       simple color plano semitransparente. */
+    --card-strong:rgba(255,255,255,.46);
+    --card-blur:blur(18px) saturate(160%);
+    --row-bg:rgba(255,255,255,.22);
+    --row-bg-2:rgba(255,255,255,.36);
+    --row-blur:blur(14px) saturate(150%);
+    --glass-edge:inset 0 1px 0 rgba(255,255,255,.55);
+    --field-border:rgba(30,25,18,.16);
+
+    --pill-fill:#1B160F; --pill-text:#F7F2E7;
+
+    /* Azul de marca (logo). Único color de la identidad; no se usa para
+       estados ni para nada de la interfaz, solo para el logo. */
+    --marca:#0056D6;
+  }
+  *{box-sizing:border-box;}
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; color:var(--ink); min-height:100vh;
+    font-family:'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background:
+      radial-gradient(55% 42% at 20% 0%, rgba(120,150,210,.12), transparent 65%),
+      radial-gradient(60% 50% at 88% 100%, rgba(0,86,214,.10), transparent 60%),
+      linear-gradient(165deg, #1B1E24 0%, #14161A 55%, #0A0B0D 100%);
+    background-attachment:fixed;
+  }
+  code{ font-family:'IBM Plex Mono', monospace; background:var(--row-bg); padding:1px 6px; border-radius:5px; }
+  input[type="checkbox"]{ accent-color:var(--ok); }
+
+  .app{max-width:840px; margin:0 auto; padding:36px 18px 70px;}
+
+  /* --- la superficie de vidrio única --- */
+  .shell{
+    background:var(--shell-bg); backdrop-filter:blur(36px) saturate(175%); -webkit-backdrop-filter:blur(36px) saturate(175%);
+    border:1px solid var(--shell-border); border-radius:30px; box-shadow:var(--shell-shadow);
+    padding:30px 30px 34px;
+  }
+  @media (max-width:600px){ .shell{ padding:22px 16px 26px; border-radius:24px; } }
+
+  .shell-head{display:flex; align-items:center; gap:13px; margin-bottom:22px;}
+  /* Marca: el símbolo en blanco sobre el círculo azul. Antes acá había un
+     degradado con las letras "AI" adentro, que era un marcador de posición
+     hasta que existiera el logo. El azul es el único color de la identidad
+     de marca y convive a propósito con la paleta cálida del panel: es el
+     acento que identifica al producto, no un color más de la interfaz. */
+  .brand-mark{
+    width:38px; height:38px; border-radius:50%; flex-shrink:0;
+    background:var(--marca); color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 4px 12px rgba(0,50,130,.32);
+  }
+  .brand-mark svg{ width:24px; height:24px; display:block; }
+  .brand{font-size:19px; font-weight:800; letter-spacing:-.01em;}
+  .subtitle{color:var(--muted); font-size:12.8px; margin-top:1px;}
+
+  /* --- tabs: segmented control monocromo, en vidrio --- */
+  .tabs{
+    display:inline-flex; flex-wrap:wrap; gap:2px; padding:4px; margin-bottom:20px;
+    background:var(--row-bg); backdrop-filter:var(--row-blur); -webkit-backdrop-filter:var(--row-blur);
+    border:1px solid rgba(255,255,255,.4); border-radius:14px; box-shadow:var(--glass-edge);
+  }
+  .tab-btn{
+    font-family:inherit; font-size:13.3px; font-weight:600; padding:8px 20px; border:none; border-radius:11px;
+    background:transparent; color:var(--muted); cursor:pointer; transition:background .18s ease, color .18s ease;
+  }
+  .tab-btn:hover{ color:var(--ink); }
+  .tab-btn.active{
+    background:var(--card-strong); backdrop-filter:blur(10px) saturate(150%); -webkit-backdrop-filter:blur(10px) saturate(150%);
+    color:var(--ink); box-shadow:var(--glass-edge), 0 3px 10px rgba(0,0,0,.10);
+  }
+  .tab-btn:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+  .tabpanel[hidden]{display:none;}
+
+  .banner{font-size:13px; padding:10px 16px; border-radius:14px; margin-bottom:16px;}
+  .banner.error{background:rgba(168,69,47,.14); color:var(--danger); border:1px solid rgba(168,69,47,.30);}
+  .banner.info{background:rgba(75,107,62,.14); color:var(--ok); border:1px solid rgba(75,107,62,.30);}
+  .loading{color:var(--muted); font-size:13px; padding:20px 0;}
+
+  /* --- mensajes: paneles de vidrio anidados dentro de la superficie exterior --- */
+  .msg{
+    background:var(--row-bg); backdrop-filter:var(--row-blur); -webkit-backdrop-filter:var(--row-blur);
+    border:1px solid rgba(255,255,255,.4); border-radius:20px; padding:17px 19px; margin-bottom:12px;
+    box-shadow:var(--glass-edge), 0 8px 22px rgba(35,28,18,.10);
+    transition:background .15s ease, box-shadow .15s ease;
+  }
+  .msg:hover{ background:var(--row-bg-2); box-shadow:var(--glass-edge), 0 10px 26px rgba(35,28,18,.14); }
+  .msg-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap;}
+  .who{font-weight:700; font-size:14.3px;}
+  .who-line{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .subject{color:var(--muted); font-size:12.8px; margin-top:1px;}
+
+  .tag{font-size:10.8px; padding:3px 11px; border-radius:20px; font-weight:700; background:var(--row-bg-2); white-space:nowrap;}
+  .tag.cotizacion{color:var(--ok);}
+  .tag.reclamo{color:var(--danger);}
+  .tag.seguimiento{color:var(--info);}
+  .tag.administrativo{color:var(--muted);}
+  .tag.descartar{color:var(--muted);}
+  .tag.otro{color:var(--accent);}
+  .tag.sin-procesar{color:var(--accent);}
+  .chip-descuento{font-size:10.5px; padding:3px 10px; border-radius:20px; font-weight:700; background:rgba(192,138,62,.16); color:var(--accent); font-family:'IBM Plex Mono', monospace;}
+
+  .body-text{font-size:13.3px; color:var(--ink); opacity:.82; margin:10px 0; line-height:1.55;}
+  .draft-box{
+    background:var(--card-strong); backdrop-filter:var(--card-blur); -webkit-backdrop-filter:var(--card-blur);
+    border:1px solid rgba(255,255,255,.5); border-radius:16px; padding:13px 16px; margin-top:11px;
+    box-shadow:var(--glass-edge), 0 3px 12px rgba(0,0,0,.07);
+  }
+  .draft-box.automatico{box-shadow:var(--glass-edge), inset 3px 0 0 var(--ok), 0 3px 12px rgba(0,0,0,.07);}
+  .draft-box textarea{
+    width:100%; min-height:88px; font-family:inherit; font-size:13px; border:1px solid var(--field-border);
+    border-radius:12px; padding:9px 12px; margin-top:7px; background:rgba(255,255,255,.6); color:var(--ink);
+  }
+  .draft-box textarea:focus-visible{ outline:2px solid var(--ink); outline-offset:1px; }
+  .draft-box textarea:read-only{ background:var(--row-bg); color:var(--muted); }
+  .estado{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;}
+  .estado.pendiente{color:var(--accent);}
+  .estado.enviado{color:var(--ok);}
+  .estado.rechazado{color:var(--danger);}
+  .regla-nota{font-size:11.8px; color:var(--muted); margin-top:3px;}
+
+  .actions{display:flex; gap:9px; margin-top:13px; flex-wrap:wrap;}
+  button{
+    font-family:inherit; font-size:13px; font-weight:600; padding:9px 18px; border-radius:999px; cursor:pointer;
+    border:none; background:var(--row-bg-2); color:var(--ink); transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  button:hover{ background:rgba(30,25,18,.11); }
+  button:active{ transform:scale(.97); }
+  button:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+  button:disabled{ opacity:.55; cursor:default; pointer-events:none; }
+  button.primary{ background:var(--pill-fill); color:var(--pill-text); box-shadow:0 8px 20px rgba(0,0,0,.28); }
+  button.primary:hover{ background:#2C2317; }
+  button.danger{ color:var(--danger); background:rgba(168,69,47,.12); }
+  button.danger:hover{ background:rgba(168,69,47,.20); }
+  button.ghost{ background:none; padding:6px 10px; font-size:12.3px; color:var(--muted); }
+  button.ghost:hover{ color:var(--ink); background:var(--row-bg); }
+  @media (prefers-reduced-motion: reduce){ button, .msg{ transition:none; } }
+
+  /* En pantallas táctiles todo lo que se toca crece a un tamaño cómodo para
+     el dedo (~44px, la referencia habitual). Se usa pointer:coarse y no un
+     ancho de pantalla: lo que importa es si se navega con el dedo o con
+     mouse, no cuán angosta es la ventana. Medido antes de esto: los botones
+     quedaban en 27-34px de alto.
+     Además se separa más "Aprobar y enviar" de "Rechazar": son acciones
+     opuestas, adyacentes, y una de ellas puede llegar a mandar un correo
+     real — un toque errado ahí es caro. */
+  @media (pointer: coarse){
+    button{ min-height:44px; padding:11px 20px; }
+    button.ghost{ min-height:40px; padding:10px 14px; font-size:13px; }
+    .tab-btn{ min-height:42px; }
+    .actions{ gap:14px; }
+    .reclasificar select{ min-height:40px; padding:8px 11px; font-size:13px; }
+    .field input[type="text"], .field input[type="number"], .field input[type="email"], .field select{ min-height:44px; }
+  }
+  .empty{color:var(--muted); font-size:13px; padding:30px 0; text-align:center;}
+
+  /* --- Resumen (stat tiles): panorama de qué hizo el sistema, de un vistazo --- */
+  .stats-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;}
+  .stat-tile{
+    flex:1 1 140px;
+    background:var(--row-bg); backdrop-filter:var(--row-blur); -webkit-backdrop-filter:var(--row-blur);
+    border:1px solid rgba(255,255,255,.4); border-radius:16px; padding:13px 16px;
+    box-shadow:var(--glass-edge), 0 4px 14px rgba(35,28,18,.08);
+  }
+  .stat-tile .stat-value{font-size:22px; font-weight:800; letter-spacing:-.01em; line-height:1.15;}
+  .stat-tile .stat-label{font-size:11.3px; color:var(--muted); margin-top:3px; line-height:1.4;}
+  .stat-tile.hero .stat-value{color:var(--ok);}
+  .stats-breakdown{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:20px;}
+  .stats-breakdown .tag{padding:4px 12px;}
+  .stats-empty{color:var(--muted); font-size:12.3px; margin-bottom:18px;}
+
+  /* --- filtro de la bandeja: lo primero es lo que espera acción --- */
+  .filtros{display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px;}
+  .filtro-btn{
+    font-family:inherit; font-size:12.5px; font-weight:600; padding:7px 15px; border-radius:999px;
+    border:1px solid rgba(255,255,255,.4); background:var(--row-bg); color:var(--muted); cursor:pointer;
+  }
+  .filtro-btn:hover{ color:var(--ink); }
+  .filtro-btn.active{ background:var(--pill-fill); color:var(--pill-text); border-color:transparent; }
+  .filtro-btn:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+
+  /* --- buscador: mismo vidrio que el resto, sin introducir un lenguaje nuevo --- */
+  .buscador{display:flex; gap:8px; align-items:center; margin-bottom:12px;}
+  .buscador input[type="search"]{
+    flex:1 1 auto; font-family:inherit; font-size:13.5px;
+    padding:10px 15px; border:1px solid var(--field-border); border-radius:999px;
+    background:rgba(255,255,255,.5); color:var(--ink);
+    backdrop-filter:var(--row-blur); -webkit-backdrop-filter:var(--row-blur);
+  }
+  .buscador input[type="search"]::placeholder{ color:var(--muted); }
+  .buscador input[type="search"]:focus-visible{ outline:2px solid var(--ink); outline-offset:1px; }
+
+  /* --- urgencia: franja lateral, el mismo recurso que ya usa el auto-envío --- */
+  .msg.urgente{ box-shadow:var(--glass-edge), inset 3px 0 0 var(--danger), 0 8px 22px rgba(35,28,18,.10); }
+  .chip-urgente{
+    font-size:10.3px; padding:3px 10px; border-radius:20px; font-weight:700; white-space:nowrap;
+    background:rgba(168,69,47,.14); color:var(--danger);
+  }
+  .motivo-clasif{ font-size:11.8px; color:var(--muted); margin-top:4px; font-style:italic; }
+
+  /* --- bienvenida del primer uso --- */
+  .bienvenida{
+    background:var(--card-strong); backdrop-filter:var(--card-blur); -webkit-backdrop-filter:var(--card-blur);
+    border:1px solid rgba(255,255,255,.5); border-radius:20px; padding:24px 26px; margin-bottom:18px;
+    box-shadow:var(--glass-edge), 0 4px 16px rgba(0,0,0,.06);
+  }
+  .bienvenida h2{font-size:18px; font-weight:800; margin:0 0 4px; letter-spacing:-.01em;}
+  .bienvenida > p{color:var(--muted); font-size:13.2px; margin:0 0 18px; max-width:60ch; line-height:1.55;}
+  .paso{display:flex; gap:14px; align-items:flex-start; padding:13px 0; border-top:1px solid var(--field-border);}
+  .paso-n{
+    width:26px; height:26px; flex-shrink:0; border-radius:50%;
+    display:grid; place-items:center; font-size:12px; font-weight:700;
+    background:var(--row-bg-2); color:var(--muted);
+  }
+  .paso.listo .paso-n{ background:rgba(75,107,62,.18); color:var(--ok); }
+  .paso-t{font-weight:700; font-size:14px; margin:0 0 2px;}
+  .paso-d{font-size:12.8px; color:var(--muted); margin:0 0 8px; line-height:1.5; max-width:56ch;}
+
+  /* --- deshacer envío: barra fija al pie mientras corre la cuenta regresiva --- */
+  .deshacer{
+    position:fixed; left:50%; transform:translateX(-50%); z-index:50;
+    bottom:calc(18px + env(safe-area-inset-bottom, 0px));
+    display:flex; align-items:center; gap:14px;
+    background:var(--pill-fill); color:var(--pill-text);
+    padding:12px 16px 12px 20px; border-radius:999px;
+    box-shadow:0 12px 30px rgba(0,0,0,.4);
+    font-size:13px; font-weight:600; max-width:calc(100vw - 32px);
+  }
+  .deshacer button{
+    background:rgba(255,255,255,.16); color:var(--pill-text);
+    padding:6px 14px; font-size:12.5px;
+  }
+  .deshacer button:hover{ background:rgba(255,255,255,.26); }
+
+  /* --- ajustes del borrador --- */
+  .ajustes{display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; align-items:center;}
+  .ajustes .ajustes-label{font-size:11.5px; color:var(--muted); margin-right:2px;}
+  .ajustes button{ padding:6px 13px; font-size:12px; }
+
+  /* --- corregir categoría: control chico, solo aparece si ya se clasificó --- */
+  .reclasificar{display:flex; align-items:center; gap:6px; margin-top:9px;}
+  .reclasificar select{
+    font-family:inherit; font-size:12px; padding:5px 9px; border:1px solid var(--field-border);
+    border-radius:10px; background:rgba(255,255,255,.55); color:var(--ink);
+  }
+
+  /* --- Configuración --- */
+  .config-section{margin-bottom:34px;}
+  .config-section h2{font-size:16.5px; font-weight:800; margin:0 0 3px; letter-spacing:-.01em;}
+  .config-hint{color:var(--muted); font-size:12.5px; margin:0 0 14px; max-width:64ch; line-height:1.55;}
+  .config-list{display:flex; flex-direction:column; gap:8px; margin-bottom:14px;}
+  .config-row{
+    background:var(--row-bg); backdrop-filter:var(--row-blur); -webkit-backdrop-filter:var(--row-blur);
+    border:1px solid rgba(255,255,255,.4); border-radius:16px; padding:12px 16px;
+    display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+    box-shadow:var(--glass-edge), 0 4px 14px rgba(35,28,18,.08);
+  }
+  .config-row .info{font-size:12.8px; line-height:1.55;}
+  .config-row .info .primary-line{font-weight:700;}
+  .config-row .info .secondary-line{color:var(--muted); font-size:11.8px;}
+  .config-row .row-actions{display:flex; gap:4px; align-items:center; flex-shrink:0;}
+  .badge-off{font-size:10.3px; padding:2px 9px; border-radius:20px; background:var(--row-bg-2); color:var(--muted); font-weight:700;}
+  .badge-on{font-size:10.3px; padding:2px 9px; border-radius:20px; background:rgba(75,107,62,.16); color:var(--ok); font-weight:700;}
+
+  form.config-form{
+    background:var(--card-strong); backdrop-filter:var(--card-blur); -webkit-backdrop-filter:var(--card-blur);
+    border:1px solid rgba(255,255,255,.5); border-radius:20px; padding:18px 20px;
+    box-shadow:var(--glass-edge), 0 4px 16px rgba(0,0,0,.06);
+  }
+  .form-title{font-size:11.5px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 13px;}
+  .field-row{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
+  .field{flex:1 1 180px; display:flex; flex-direction:column; gap:5px;}
+  .field label{font-size:11.8px; font-weight:600; color:var(--ink);}
+  .field input[type="text"], .field input[type="number"], .field input[type="email"], .field select, .field textarea{
+    font-family:inherit; font-size:13px; padding:9px 13px; border:1px solid var(--field-border);
+    border-radius:14px; background:rgba(255,255,255,.55); color:var(--ink);
+  }
+  .field textarea{ min-height:70px; resize:vertical; border-radius:16px; }
+  .field input:focus-visible, .field select:focus-visible{ outline:2px solid var(--ink); outline-offset:1px; }
+  /* El selector de archivo del navegador no hereda nada: sin esto queda como
+     un control gris del sistema en medio del vidrio. */
+  input[type="file"]{
+    font-family:inherit; font-size:12.8px; color:var(--muted);
+    padding:10px 12px; width:100%;
+    background:rgba(255,255,255,.4); border:1px dashed var(--field-border); border-radius:14px;
+  }
+  input[type="file"]::file-selector-button{
+    font-family:inherit; font-size:12.8px; font-weight:600; cursor:pointer;
+    border:none; border-radius:999px; padding:7px 15px; margin-right:12px;
+    background:var(--pill-fill); color:var(--pill-text);
+  }
+  input[type="file"]:focus-visible{ outline:2px solid var(--ink); outline-offset:2px; }
+  .checkbox-group{display:flex; gap:14px; flex-wrap:wrap;}
+  .checkbox-item{display:flex; align-items:center; gap:6px; font-size:12.8px;}
+  .form-actions{display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+  .editing-note{font-size:11.8px; color:var(--accent); font-weight:700;}
+
+  /* --- switch estilo iOS para los toggles binarios más importantes --- */
+  .switch-field{display:flex; align-items:center; gap:9px; font-size:12.8px; font-weight:600;}
+  .switch{position:relative; display:inline-block; width:40px; height:24px; flex-shrink:0;}
+  .switch input{opacity:0; width:0; height:0;}
+  .switch .slider{position:absolute; inset:0; background:rgba(30,25,18,.20); border-radius:999px; transition:.2s ease; cursor:pointer;}
+  .switch .slider::before{content:''; position:absolute; height:18px; width:18px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s ease; box-shadow:0 1px 3px rgba(0,0,0,.35);}
+  .switch input:checked + .slider{background:var(--ok);}
+  .switch input:checked + .slider::before{transform:translateX(16px);}
+  .switch input:focus-visible + .slider{outline:2px solid var(--ink); outline-offset:2px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="shell">
+    <div class="shell-head">
+      <!-- Mismo símbolo que public/marca/simbolo.svg (mismo "d", sin tocar un
+           número) — inline acá para que herede el color por currentColor sin
+           depender de una carga externa. -->
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="265 111 494 494"><g transform="translate(0,724) scale(0.1,-0.1)" fill="currentColor" stroke="none"><path d="M6790 5279 l-65 -20 -1185 -1185 c-652 -652 -1193 -1190 -1202 -1195
+-11 -6 -24 -6 -35 0 -10 5 -198 191 -418 412 -338 340 -408 406 -455 428 -152
+69 -323 8 -400 -143 -32 -63 -35 -77 -34 -150 0 -66 5 -90 25 -128 33 -63
+1175 -1231 1233 -1260 50 -26 144 -28 198 -5 53 22 2724 2701 2756 2764 47 90
+47 214 2 308 -28 58 -101 129 -164 160 -75 37 -170 42 -256 14z"/></g></svg>
+      </div>
+      <div>
+        <div class="brand">ReplAI</div>
+        <div class="subtitle">Los mensajes de tu empresa, contestados y esperando tu visto bueno</div>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" id="tab-btn-bandeja" role="tab" aria-selected="true" aria-controls="tab-bandeja" onclick="cambiarTab('bandeja')">Bandeja</button>
+      <button class="tab-btn" id="tab-btn-config" role="tab" aria-selected="false" aria-controls="tab-config" onclick="cambiarTab('config')">Configuración</button>
+      <button class="tab-btn" id="tab-btn-auditoria" role="tab" aria-selected="false" aria-controls="tab-auditoria" onclick="cambiarTab('auditoria')">Auditoría</button>
+    </div>
+
+    <div id="banner-area"></div>
+    <div id="gmail-status-bar"></div>
+
+    <div id="tab-bandeja" class="tabpanel" role="tabpanel" aria-labelledby="tab-btn-bandeja">
+      <div id="bienvenida" hidden></div>
+      <div id="resumen-bandeja"></div>
+      <div id="buscador-bandeja" class="buscador" hidden>
+        <input type="search" id="busqueda" placeholder="Buscar por remitente, asunto o texto…" aria-label="Buscar mensajes" oninput="cambiarBusqueda(this.value)">
+        <button type="button" class="ghost" id="limpiar-busqueda" hidden onclick="limpiarBusqueda()">Limpiar</button>
+      </div>
+      <div id="filtros-bandeja" class="filtros"></div>
+      <form class="config-form" id="form-nuevo-mensaje" onsubmit="return agregarMensaje(event)" style="margin-bottom:18px;">
+        <div class="form-title">Agregar correo de prueba</div>
+        <div class="field-row">
+          <div class="field">
+            <label for="nm-nombre">Nombre del remitente</label>
+            <input type="text" id="nm-nombre" required placeholder="ej. Restaurante Ejemplo">
+          </div>
+          <div class="field">
+            <label for="nm-email">Email del remitente</label>
+            <input type="email" id="nm-email" required placeholder="ej. pedidos@restaurante.example">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field" style="flex:1 1 100%;">
+            <label for="nm-asunto">Asunto</label>
+            <input type="text" id="nm-asunto" required placeholder="ej. Consulta de precios">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field" style="flex:1 1 100%;">
+            <label for="nm-cuerpo">Cuerpo del correo</label>
+            <textarea id="nm-cuerpo" required placeholder="Escribí el texto como si lo hubiera mandado un cliente real..."></textarea>
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="primary">Agregar a la bandeja</button>
+        </div>
+      </form>
+      <div id="list"><div class="loading">Cargando mensajes…</div></div>
+    </div>
+
+    <div id="tab-config" class="tabpanel" role="tabpanel" aria-labelledby="tab-btn-config" hidden>
+
+      <div class="config-section">
+        <h2>Tu empresa</h2>
+        <p class="config-hint">
+          Quién sos y qué sabés. Lo de abajo es lo que más cambia la calidad de los borradores:
+          <strong>mientras esté vacío, ReplAI solo puede escribir cortesías</strong> ("te confirmamos a la brevedad") porque no tiene un solo dato tuyo de dónde agarrarse.
+          Con precios, horarios y plazos cargados, contesta de verdad.
+        </p>
+        <form class="config-form" id="form-empresa" onsubmit="return guardarEmpresa(event)">
+          <div class="field-row">
+            <div class="field">
+              <label for="empresa-nombre">Nombre de la empresa</label>
+              <input type="text" id="empresa-nombre" placeholder="ej. Electricidad del Sur">
+            </div>
+            <div class="field">
+              <label for="empresa-rubro">A qué se dedica</label>
+              <input type="text" id="empresa-rubro" placeholder="ej. instalaciones eléctricas para comercios">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="empresa-firma">Con qué firma las respuestas</label>
+              <input type="text" id="empresa-firma" placeholder="ej. Equipo Electricidad del Sur">
+            </div>
+            <div class="field" style="flex:0 1 200px;">
+              <label for="empresa-tono">Tono por defecto</label>
+              <select id="empresa-tono">
+                <option value="informal">Informal (tuteo)</option>
+                <option value="formal">Formal (de usted)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:1 1 100%;">
+              <label for="empresa-conocimiento">Lo que tu empresa sabe</label>
+              <p class="config-hint" style="margin:0 0 6px;">
+                Precios, horarios, plazos, zonas de cobertura, formas de pago, respuestas a lo que más te preguntan. Texto libre, como se lo explicarías a alguien que entra a trabajar mañana.
+                ReplAI usa <em>solo</em> esto para dar datos concretos: lo que no esté acá, no lo inventa.
+              </p>
+              <textarea id="empresa-conocimiento" style="min-height:190px;" placeholder="ej.
+Visita de diagnóstico: 1.500 pesos, se descuenta del trabajo si se contrata.
+Trabajamos en Colonia, San José y Montevideo. Fuera de esos departamentos cobramos traslado.
+Plazo habitual: 3 a 5 días hábiles desde la seña.
+Formas de pago: efectivo, transferencia o hasta 6 cuotas con tarjeta.
+No hacemos instalaciones en altura ni media tensión."></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary">Guardar</button>
+            <span id="empresa-guardado" class="editing-note" hidden>Guardado</span>
+          </div>
+        </form>
+      </div>
+
+      <div class="config-section">
+        <h2>Importar mensajes</h2>
+        <p class="config-hint">
+          Para probar ReplAI con mensajes tuyos sin conectar todavía ninguna casilla. Sirve correo viejo: para que el sistema aprenda tus categorías no hace falta que la casilla siga activa.
+          <strong>Importar no consume nada</strong> — los mensajes entran sin clasificar, y vos decidís después qué hacer con ellos.
+        </p>
+        <div class="config-row" style="flex-direction:column; align-items:stretch; gap:12px;">
+          <div>
+            <label class="switch-field" style="display:block; margin-bottom:8px;" for="import-archivo">
+              <strong>Subir un archivo .mbox</strong>
+            </label>
+            <p class="config-hint" style="margin:0 0 8px;">
+              Es lo que devuelve <a href="https://takeout.google.com/" target="_blank" rel="noopener">Google Takeout</a> si exportás tu Gmail: elegí solo "Correo", descargalo y subí el <code>.mbox</code> de adentro.
+            </p>
+            <input type="file" id="import-archivo" accept=".mbox,.txt,.eml,text/plain" onchange="importarArchivo(event)">
+          </div>
+          <div>
+            <label class="switch-field" style="display:block; margin-bottom:8px;" for="import-texto">
+              <strong>O pegar unos pocos a mano</strong>
+            </label>
+            <textarea id="import-texto" style="width:100%; min-height:130px;" placeholder="Separá cada mensaje con una línea de tres guiones:
+
+De: Juan <juan@cliente.com>
+Asunto: Presupuesto tablero
+
+Necesito presupuesto para un tablero nuevo, local de 80 metros.
+---
+De: Ana <ana@hotel.com>
+Asunto: Mantenimiento mensual
+
+¿Hacen mantenimiento mensual? ¿Cuánto saldría?"></textarea>
+            <div class="form-actions" style="margin-top:10px;">
+              <button type="button" class="primary" onclick="importarTextoPegado()">Importar lo pegado</button>
+              <button type="button" class="danger" onclick="borrarImportados()">Borrar todo lo importado</button>
+            </div>
+          </div>
+          <div id="import-estado" class="config-hint" style="margin:0;"></div>
+        </div>
+      </div>
+
+      <div class="config-section">
+        <h2>Casilla de Gmail</h2>
+        <p class="config-hint">Conectá una casilla real para que la bandeja se sincronice con correos de verdad en vez de los datos simulados de prueba. Cada correo importado se marca como leído en Gmail (para no dejarte la bandeja llena de no-leídos), pero nada se envía solo — el auto-envío sigue dependiendo únicamente de las reglas de automatización de más abajo.</p>
+        <div id="gmail-config-box" class="config-row">
+          <div class="info"><span class="secondary-line">Cargando estado…</span></div>
+        </div>
+      </div>
+
+      <div class="config-section">
+        <h2>WhatsApp (prototipo)</h2>
+        <p class="config-hint">Mismo flujo que Gmail: un mensaje entra, se clasifica, se genera un borrador y espera aprobación (o se auto-envía si hay una regla explícita para ese número). A diferencia de Gmail no hay un botón de "conectar" — las credenciales de Twilio se cargan en el <code>.env</code> del servidor. Todavía no está conectado a un número real, ver <code>.env.example</code> para los pasos.</p>
+        <div id="whatsapp-config-box" class="config-row">
+          <div class="info"><span class="secondary-line">Cargando estado…</span></div>
+        </div>
+        <form class="config-form" id="form-whatsapp-prueba" onsubmit="return simularWhatsapp(event)" style="margin-top:12px;">
+          <div class="form-title">Simular un mensaje entrante (sin necesitar Twilio conectado)</div>
+          <div class="field-row">
+            <div class="field">
+              <label for="wa-nombre">Nombre (opcional)</label>
+              <input type="text" id="wa-nombre" placeholder="ej. Almacén Ejemplo">
+            </div>
+            <div class="field">
+              <label for="wa-telefono">Teléfono (con código de país)</label>
+              <input type="text" id="wa-telefono" required placeholder="ej. +59899123456">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:1 1 100%;">
+              <label for="wa-cuerpo">Mensaje</label>
+              <textarea id="wa-cuerpo" required placeholder="Escribí el mensaje como si lo hubiera mandado un cliente real por WhatsApp..."></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary">Simular mensaje entrante</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="config-section">
+        <h2>Categorías (motor de reglas de negocio)</h2>
+        <p class="config-hint">
+          Define cómo se clasifica y qué se hace con cada correo — editable acá, sin tocar código. Por cada categoría: si genera un borrador de respuesta automático, y a qué área interna se sugiere derivarla.
+          <strong>Conviene mantener siempre una para descartar spam (sin borrador) y una de "otro" para lo que no encaje con confianza (deriva a revisión manual)</strong> — borrarlas quita esa red de seguridad.
+        </p>
+        <div class="config-row" style="flex-direction:column; align-items:stretch; gap:10px; margin-bottom:14px;">
+          <div class="info">
+            <span class="primary-line">¿No sabés qué categorías poner?</span>
+            <span class="secondary-line">ReplAI lee los mensajes que ya tenés cargados y te propone las de tu negocio, con el porcentaje que representa cada una. No guarda nada hasta que vos lo confirmes.</span>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="primary" id="btn-descubrir" onclick="descubrirCategorias()">Proponer categorías desde mis mensajes</button>
+            <span id="descubrir-estado" class="editing-note" hidden></span>
+          </div>
+        </div>
+        <div id="propuesta-categorias" hidden></div>
+        <div id="lista-categorias" class="config-list"></div>
+        <form class="config-form" id="form-categoria" onsubmit="return guardarCategoria(event)">
+          <div class="form-title">Agregar categoría</div>
+          <div class="field-row">
+            <div class="field" style="flex:0 1 200px;">
+              <label for="categoria-id">Id (sin espacios, ej. cotizacion)</label>
+              <input type="text" id="categoria-id" required pattern="[a-z0-9_]+" placeholder="ej. urgencia_calidad">
+            </div>
+            <div class="field" style="flex:2 1 260px;">
+              <label for="categoria-deriva">Derivar a (opcional)</label>
+              <input type="text" id="categoria-deriva" placeholder="ej. Ventas, Depósito / Calidad, Logística">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:1 1 100%;">
+              <label for="categoria-descripcion">Descripción (esto es lo que lee el clasificador para decidir si un correo entra acá)</label>
+              <textarea id="categoria-descripcion" required placeholder="ej. Reclamos de calidad urgentes de hotelería, requieren respuesta inmediata"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <label class="switch-field">
+              <span class="switch"><input type="checkbox" id="categoria-genera-borrador" checked><span class="slider"></span></span>
+              Genera borrador de respuesta
+            </label>
+            <button type="submit" class="primary">Guardar categoría</button>
+            <span id="categoria-editing-note" class="editing-note" hidden>Editando categoría existente</span>
+            <button type="button" class="ghost" onclick="cancelarEdicionCategoria()" id="categoria-cancel-btn" hidden>Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="config-section">
+        <h2>Clientes y descuentos</h2>
+        <p class="config-hint">El descuento negociado con cada cliente se menciona solo en el borrador de una cotización, y el perfil de tono (si se carga) ajusta cómo se redacta CUALQUIER borrador para ese cliente — no hace falta que nadie se acuerde de escribirlo a mano. Funciona igual para un cliente de email que de WhatsApp: el identificador puede ser el email o el teléfono con el que escribe.</p>
+        <div id="lista-clientes" class="config-list"></div>
+        <form class="config-form" id="form-cliente" onsubmit="return guardarCliente(event)">
+          <div class="form-title">Agregar / editar cliente</div>
+          <div class="field-row">
+            <div class="field">
+              <label for="cliente-email">Email o teléfono del cliente</label>
+              <input type="text" id="cliente-email" required placeholder="ej. compras@hotel.example o +59899123456">
+            </div>
+            <div class="field">
+              <label for="cliente-nombre">Nombre</label>
+              <input type="text" id="cliente-nombre" placeholder="ej. Hotel Dos">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:0 1 140px;">
+              <label for="cliente-descuento">Descuento (%)</label>
+              <input type="number" id="cliente-descuento" min="0" max="100" step="1" required>
+            </div>
+            <div class="field" style="flex:0 1 160px;">
+              <label for="cliente-desde">Cliente desde</label>
+              <input type="text" id="cliente-desde" placeholder="ej. 2019">
+            </div>
+            <div class="field" style="flex:2 1 260px;">
+              <label for="cliente-notas">Notas internas</label>
+              <input type="text" id="cliente-notas" placeholder="ej. alto volumen, no bajar el precio de lista">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:0 1 200px;">
+              <label for="cliente-tono">Tono de respuesta</label>
+              <select id="cliente-tono">
+                <option value="">Por defecto (informal)</option>
+                <option value="informal">Informal (tuteo)</option>
+                <option value="formal">Formal (de usted)</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1 1 220px;">
+              <label for="cliente-firma">Firma personalizada (opcional)</label>
+              <input type="text" id="cliente-firma" placeholder="ej. Atención a hoteles — Marina">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:1 1 100%;">
+              <label for="cliente-frases">Costumbres / frases habituales con este cliente (opcional)</label>
+              <textarea id="cliente-frases" placeholder="ej. Siempre agradecer la confianza de tantos años; nunca usar diminutivos"></textarea>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary">Guardar cliente</button>
+            <span id="cliente-editing-note" class="editing-note" hidden>Editando cliente existente</span>
+            <button type="button" class="ghost" onclick="cancelarEdicionCliente()" id="cliente-cancel-btn" hidden>Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="config-section">
+        <h2>Ofertas vigentes</h2>
+        <p class="config-hint">Promociones generales (no atadas a un cliente puntual) que el borrador de una cotización puede ofrecer cuando corresponde.</p>
+        <div id="lista-ofertas" class="config-list"></div>
+        <form class="config-form" id="form-oferta" onsubmit="return guardarOferta(event)">
+          <input type="hidden" id="oferta-id">
+          <div class="form-title">Agregar oferta</div>
+          <div class="field-row">
+            <div class="field">
+              <label for="oferta-nombre">Nombre de la oferta</label>
+              <input type="text" id="oferta-nombre" required placeholder="ej. Combo fiambres de temporada">
+            </div>
+            <div class="field" style="flex:0 1 140px;">
+              <label for="oferta-descuento">Descuento (%)</label>
+              <input type="number" id="oferta-descuento" min="0" max="100" step="1" required>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field" style="flex:2 1 300px;">
+              <label for="oferta-descripcion">Descripción</label>
+              <input type="text" id="oferta-descripcion" placeholder="ej. 10% adicional comprando más de 10kg">
+            </div>
+          </div>
+          <div class="form-actions">
+            <label class="switch-field">
+              <span class="switch"><input type="checkbox" id="oferta-activa" checked><span class="slider"></span></span>
+              Activa
+            </label>
+            <button type="submit" class="primary">Guardar oferta</button>
+            <span id="oferta-editing-note" class="editing-note" hidden>Editando oferta existente</span>
+            <button type="button" class="ghost" onclick="cancelarEdicionOferta()" id="oferta-cancel-btn" hidden>Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="config-section">
+        <h2>Reglas de auto-respuesta</h2>
+        <p class="config-hint">
+          Por remitente (email exacto, o un dominio completo escrito como <code>@dominio.com</code>) podés forzar una categoría y/o dejar que el borrador se envíe solo, sin pasar por vos.
+          <strong>El auto-envío salta la aprobación humana para ese remitente — usalo solo con clientes de mucha confianza.</strong>
+        </p>
+        <div id="lista-reglas" class="config-list"></div>
+        <form class="config-form" id="form-regla" onsubmit="return guardarRegla(event)">
+          <input type="hidden" id="regla-id">
+          <div class="form-title">Agregar regla</div>
+          <div class="field-row">
+            <div class="field">
+              <label for="regla-remitente">Remitente (email o @dominio.com)</label>
+              <input type="text" id="regla-remitente" required placeholder="ej. almacen@ejemplo.example o @hotel-uno.example">
+            </div>
+            <div class="field" style="flex:0 1 220px;">
+              <label for="regla-forzar">Forzar categoría (opcional)</label>
+              <select id="regla-forzar">
+                <option value="">No forzar — dejar que el LLM clasifique</option>
+                <option value="cotizacion">cotizacion</option>
+                <option value="reclamo">reclamo</option>
+                <option value="seguimiento">seguimiento</option>
+                <option value="administrativo">administrativo</option>
+                <option value="descartar">descartar</option>
+                <option value="otro">otro</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Aplica solo a estas categorías (vacío = todas)</label>
+            <div class="checkbox-group">
+              <label class="checkbox-item"><input type="checkbox" class="regla-cat" value="cotizacion"> cotizacion</label>
+              <label class="checkbox-item"><input type="checkbox" class="regla-cat" value="reclamo"> reclamo</label>
+              <label class="checkbox-item"><input type="checkbox" class="regla-cat" value="seguimiento"> seguimiento</label>
+              <label class="checkbox-item"><input type="checkbox" class="regla-cat" value="administrativo"> administrativo</label>
+              <label class="checkbox-item"><input type="checkbox" class="regla-cat" value="otro"> otro</label>
+            </div>
+          </div>
+          <div class="field-row" style="margin-top:12px;">
+            <div class="field" style="flex:2 1 260px;">
+              <label for="regla-nota">Nota (se muestra junto al envío automático)</label>
+              <input type="text" id="regla-nota" placeholder="ej. Cliente de confianza, siempre pregunta lo mismo">
+            </div>
+          </div>
+          <div class="form-actions">
+            <label class="switch-field">
+              <span class="switch"><input type="checkbox" id="regla-auto-enviar"><span class="slider"></span></span>
+              Enviar sin aprobación (auto-envío)
+            </label>
+            <button type="submit" class="primary">Guardar regla</button>
+            <span id="regla-editing-note" class="editing-note" hidden>Editando regla existente</span>
+            <button type="button" class="ghost" onclick="cancelarEdicionRegla()" id="regla-cancel-btn" hidden>Cancelar</button>
+          </div>
+        </form>
+      </div>
+
+    </div>
+
+    <div id="tab-auditoria" class="tabpanel" role="tabpanel" aria-labelledby="tab-btn-auditoria" hidden>
+      <p class="config-hint">Registro de qué hizo el sistema con cada correo: cuándo se clasificó, si se generó un borrador, si lo aprobó una persona o si se auto-envió por una regla, y si el envío fue real o simulado. No se puede editar ni borrar — es un historial de solo lectura.</p>
+      <div id="lista-auditoria"><div class="loading">Cargando auditoría…</div></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let clientesCache = [];
+let categoriasCache = [];
+// La bandeja arranca filtrada por lo que espera una decisión de una persona:
+// con volumen real, lo que hay que aprobar queda enterrado entre lo ya
+// resuelto, y eso es justo lo que se usa todos los días. El filtro se aplica
+// sobre los mensajes ya traídos (no vuelve a pedirlos al servidor) y además
+// evita dibujar cientos de tarjetas con textarea cuando no hacen falta.
+let mensajesCache = [];
+let filtroActivo = 'accion';
+let busquedaActiva = '';
+let empresaCache = null;
+
+// El contenido de un correo (remitente, asunto, cuerpo) puede venir de
+// Gmail real una vez conectado — es decir, de cualquier remitente externo,
+// no confiable. Sin escapar antes de insertarlo con innerHTML, un asunto o
+// cuerpo armado a propósito (ej. "<img src=x onerror=...>") ejecutaría JS
+// en el panel que aprueba y envía correos reales — se aplica en todos los
+// render* de acá abajo, no solo en los mensajes, por las dudas.
+function escapeHtml(valor){
+  return String(valor ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+// Para los onclick="fn('${valor}')" — un id o email con una comilla simple
+// (ej. si alguien lo carga vía la API directamente, saltándose el <input>
+// del panel) rompería el string de JS del handler aunque el HTML alrededor
+// esté bien escapado. Primero se escapa para que sobreviva como string JS
+// válido, y ese resultado se vuelve a escapar como HTML (por el atributo
+// onclick="..." que lo contiene) — en ese orden.
+function escapeJsSingleQuoted(valor){
+  return String(valor ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+function attrJs(valor){
+  return escapeHtml(escapeJsSingleQuoted(valor));
+}
+
+function mostrarError(mensaje){
+  document.getElementById('banner-area').innerHTML =
+    `<div class="banner error">${mensaje}</div>`;
+  setTimeout(() => { document.getElementById('banner-area').innerHTML = ''; }, 6000);
+}
+
+function mostrarInfo(mensaje){
+  document.getElementById('banner-area').innerHTML =
+    `<div class="banner info">${mensaje}</div>`;
+  setTimeout(() => { document.getElementById('banner-area').innerHTML = ''; }, 6000);
+}
+
+// El header X-ReplAI-Panel es lo que server.js exige en todo lo que no sea
+// GET (protección CSRF liviana, ver la nota grande ahí) — un <form> HTML
+// armado por una página externa no puede agregar headers custom, así que
+// esto alcanza para bloquear ese vector. Se agrega acá, una sola vez, para
+// que todas las llamadas del panel (que ya pasan todas por esta función) lo
+// manden sin que cada botón tenga que acordarse.
+async function llamar(url, options = {}){
+  const opciones = {
+    ...options,
+    headers: { ...(options.headers || {}), 'X-ReplAI-Panel': '1' },
+  };
+  try{
+    const res = await fetch(url, opciones);
+    if(!res.ok){
+      const cuerpo = await res.json().catch(() => ({}));
+      throw new Error(cuerpo.error || `Error ${res.status}`);
+    }
+    if(res.status === 204) return null;
+    return res.json();
+  }catch(err){
+    mostrarError('No se pudo completar la acción: ' + err.message);
+    throw err;
+  }
+}
+
+function cambiarTab(tab){
+  ['bandeja', 'config', 'auditoria'].forEach(t => {
+    const activo = t === tab;
+    document.getElementById(`tab-${t}`).hidden = !activo;
+    document.getElementById(`tab-btn-${t}`).classList.toggle('active', activo);
+    document.getElementById(`tab-btn-${t}`).setAttribute('aria-selected', activo);
+  });
+  if (tab === 'config') { refreshConfig(); refreshGmailStatus(); refreshWhatsappStatus(); }
+  if (tab === 'auditoria') { refreshAuditoria(); }
+}
+
+/* ---------------- Bandeja ---------------- */
+
+function renderExtracted(datos){
+  if(!datos || !datos.length) return '';
+  return '<div class="body-text"><strong>Extraído:</strong> ' +
+    datos.map(d => `${escapeHtml(d.cantidad)} ${d.unidad !== 'unidad' ? escapeHtml(d.unidad) : ''} de ${escapeHtml(d.producto)}`).join(', ') +
+    '</div>';
+}
+
+function chipDescuento(m){
+  const cliente = clientesCache.find(c => c.remitente_email.toLowerCase() === (m.remitente_email || '').toLowerCase());
+  if(!cliente) return '';
+  return `<span class="chip-descuento" title="${escapeHtml(cliente.notas || '')}">${escapeHtml(cliente.descuento_pct)}% desc.</span>`;
+}
+
+function renderMessage(m){
+  const cat = m.classification ? m.classification.categoria : 'sin-procesar';
+  const estado = m.draft ? m.draft.estado : null;
+
+  let acciones = '';
+  if (!m.classification){
+    acciones = `<button class="primary" onclick="procesar('${attrJs(m.id)}', this)">Clasificar y generar borrador</button>`;
+  } else if (m.draft && estado === 'pendiente'){
+    acciones = `
+      <button class="primary" onclick="aprobar('${attrJs(m.id)}', this)">Aprobar y enviar</button>
+      <button class="danger" onclick="rechazar('${attrJs(m.id)}', this)">Rechazar</button>
+    `;
+  }
+
+  // "enviado" puede ser real (salió de verdad por Gmail o WhatsApp, ver
+  // GMAIL_ENVIO_REAL / WHATSAPP_ENVIO_REAL en Configuración) o simulado
+  // (modo de prueba, o mensaje sin un hilo/número real al que responder) —
+  // se lo mostramos distinto para que nadie crea que salió algo real cuando
+  // en realidad fue solo una simulación.
+  const nombreCanalEnvio = m.canal === 'whatsapp' ? 'WhatsApp (Twilio)' : 'Gmail API';
+  const envioNota = (estado === 'enviado')
+    ? (m.draft.enviado_real
+        ? `<div class="regla-nota" style="color:var(--ok);">Enviado de verdad vía ${nombreCanalEnvio}.</div>`
+        : '<div class="regla-nota">Simulado — no salió ningún mensaje real (modo de prueba).</div>')
+    : '';
+
+  const badgeCanal = m.canal === 'whatsapp'
+    ? '<span class="chip-descuento" title="Llegó por WhatsApp">WhatsApp</span>'
+    : '';
+
+  // Corregir la categoría a mano: solo tiene sentido si ya se clasificó y
+  // todavía no se envió (una vez enviado, cambiar la categoría no deshace
+  // el envío — mismo criterio que ya aplica la API, ver routes/api.js). Esto
+  // le da control al usuario sobre un error de la IA sin tener que empezar
+  // de cero — importante porque no todos confían en que la IA clasifique
+  // siempre bien, y no había forma de corregirlo antes de esto.
+  const puedeReclasificar = !!m.classification && !(m.draft && m.draft.estado === 'enviado');
+  const reclasificarHtml = puedeReclasificar && categoriasCache.length
+    ? `
+      <div class="reclasificar">
+        <select id="reclasif-${attrJs(m.id)}" aria-label="Corregir categoría">
+          ${categoriasCache.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === cat ? 'selected' : ''}>${escapeHtml(c.id)}</option>`).join('')}
+        </select>
+        <button class="ghost" onclick="reclasificar('${attrJs(m.id)}', this)">Corregir categoría</button>
+      </div>
+    `
+    : '';
+
+  let draftHtml = '';
+  if (m.draft){
+    if (m.draft.automatico){
+      draftHtml = `
+        <div class="draft-box automatico">
+          <div class="estado enviado">Enviado automáticamente, sin revisión</div>
+          <div class="regla-nota">Regla aplicada: ${escapeHtml(m.draft.regla_aplicada || '—')}</div>
+          ${envioNota}
+          <textarea id="draft-${m.id}" aria-label="Borrador enviado automáticamente" readonly>${escapeHtml(m.draft.texto_editado || m.draft.texto)}</textarea>
+        </div>
+      `;
+    } else {
+      // Ajustar el borrador con el modelo en vez de reescribirlo a mano. La
+      // queja más repetida contra los productos de esta categoría es que el
+      // borrador "casi sirve" y termina siendo reescribirlo entero — y el
+      // modelo está acá mismo, a una llamada de acortarlo o formalizarlo.
+      const ajustes = estado === 'pendiente'
+        ? `<div class="ajustes">
+             <span class="ajustes-label">Ajustar:</span>
+             <button onclick="ajustar('${attrJs(m.id)}', 'corto', this)">Más corto</button>
+             <button onclick="ajustar('${attrJs(m.id)}', 'formal', this)">Más formal</button>
+             <button onclick="ajustar('${attrJs(m.id)}', 'cercano', this)">Más cercano</button>
+             <button onclick="ajustar('${attrJs(m.id)}', 'rehacer', this)">Rehacer</button>
+           </div>`
+        : '';
+
+      draftHtml = `
+        <div class="draft-box">
+          <div class="estado ${estado}">${estado === 'pendiente' ? 'Borrador pendiente de aprobación' : escapeHtml(estado)}</div>
+          ${envioNota}
+          <textarea id="draft-${m.id}" aria-label="Borrador de respuesta" ${estado === 'pendiente' ? '' : 'readonly'}>${escapeHtml(m.draft.texto_editado || m.draft.texto)}</textarea>
+          ${ajustes}
+        </div>
+      `;
+    }
+  }
+
+  // La urgencia venía calculándose en cada clasificación sin que la
+  // interfaz la usara. Se muestra con los mismos recursos que ya existen
+  // (una franja lateral, como el auto-envío, y un chip) para no inventar un
+  // lenguaje visual nuevo.
+  const urgente = esUrgente(m);
+  const chipUrgente = urgente ? '<span class="chip-urgente" title="El clasificador la marcó como urgente">Urgente</span>' : '';
+
+  // El "por qué" de la clasificación: cuando el sistema acierta nadie
+  // pregunta, pero cuando se equivoca esto es lo que distingue un error del
+  // modelo de una descripción de categoría mal escrita — sin eso, el usuario
+  // no puede arreglar su propia configuración.
+  const motivo = m.classification && m.classification.motivo
+    ? `<div class="motivo-clasif">Por qué: ${escapeHtml(m.classification.motivo)}</div>`
+    : '';
+
+  return `
+    <div class="msg${urgente ? ' urgente' : ''}">
+      <div class="msg-head">
+        <div>
+          <div class="who-line">
+            <div class="who">${escapeHtml(m.remitente_nombre)}</div>
+            ${chipUrgente}
+            ${badgeCanal}
+            ${chipDescuento(m)}
+          </div>
+          <div class="subject">${escapeHtml(m.asunto)}</div>
+        </div>
+        <span class="tag ${escapeHtml(cat)}">${escapeHtml(cat.replace('-', ' '))}</span>
+      </div>
+      <div class="body-text">${escapeHtml(m.cuerpo)}</div>
+      ${motivo}
+      ${renderExtracted(m.classification && m.classification.datos_extraidos)}
+      ${reclasificarHtml}
+      ${draftHtml}
+      <div class="actions">${acciones}</div>
+    </div>
+  `;
+}
+
+// --------- Resumen: panorama rápido de qué hizo el sistema (no es un
+// gráfico — son números sueltos, así que se muestran como "stat tiles" en
+// vez de armar un chart para algo que no lo necesita). Se calcula todo en
+// el navegador a partir de /api/messages, que ya trae todo lo necesario
+// (classification, draft.estado, draft.automatico, draft.enviado_en,
+// canal) — no hace falta un endpoint nuevo en el servidor para esto.
+function formatearDuracion(ms){
+  // El corte de "menos de un minuto" se mira sobre los milisegundos crudos,
+  // antes de redondear: con Math.round, 30 segundos daba "1 min".
+  if (ms < 60000) return '<1 min';
+  const minutos = Math.round(ms / 60000);
+  if (minutos < 60) return `${minutos} min`;
+  const horas = minutos / 60;
+  if (horas < 24) return `${horas.toFixed(1)} h`;
+  return `${(horas / 24).toFixed(1)} días`;
+}
+
+function renderResumen(messages){
+  const cont = document.getElementById('resumen-bandeja');
+  if (!messages.length){ cont.innerHTML = ''; return; }
+
+  const clasificados = messages.filter(m => m.classification);
+  const conBorrador = messages.filter(m => m.draft);
+  const enviados = messages.filter(m => m.draft && m.draft.estado === 'enviado');
+  const autoEnviados = enviados.filter(m => m.draft.automatico);
+  const pendientes = messages.filter(m => m.draft && m.draft.estado === 'pendiente');
+
+  const duraciones = enviados
+    .filter(m => m.draft.enviado_en)
+    .map(m => new Date(m.draft.enviado_en) - new Date(m.fecha))
+    .filter(ms => ms >= 0);
+  const duracionPromedio = duraciones.length
+    ? formatearDuracion(duraciones.reduce((a, b) => a + b, 0) / duraciones.length)
+    : '—';
+
+  const pctAutomatizado = enviados.length ? Math.round((autoEnviados.length / enviados.length) * 100) : 0;
+
+  const porCategoria = {};
+  clasificados.forEach(m => {
+    const cat = m.classification.categoria;
+    porCategoria[cat] = (porCategoria[cat] || 0) + 1;
+  });
+  const desglose = Object.entries(porCategoria)
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat, n]) => `<span class="tag ${escapeHtml(cat)}">${escapeHtml(cat.replace('-', ' '))} · ${n}</span>`)
+    .join('');
+
+  cont.innerHTML = `
+    <div class="stats-row">
+      <div class="stat-tile"><div class="stat-value">${messages.length}</div><div class="stat-label">Mensajes procesados</div></div>
+      <div class="stat-tile"><div class="stat-value">${conBorrador.length}</div><div class="stat-label">Borradores generados</div></div>
+      <div class="stat-tile"><div class="stat-value">${pendientes.length}</div><div class="stat-label">Pendientes de revisión</div></div>
+      <div class="stat-tile hero" title="Porcentaje de lo ya enviado que salió por una regla de auto-envío, sin que una persona lo revisara. El resto pasó por aprobación humana.">
+        <div class="stat-value">${pctAutomatizado}%</div><div class="stat-label">Enviado sin intervención</div>
+      </div>
+      <div class="stat-tile" title="Promedio entre que llegó el mensaje y que se envió la respuesta (real o simulada).">
+        <div class="stat-value">${duracionPromedio}</div><div class="stat-label">Tiempo de respuesta</div>
+      </div>
+    </div>
+    ${desglose ? `<div class="stats-breakdown">${desglose}</div>` : ''}
+    <div id="consumo-linea" class="stats-breakdown" style="margin-top:6px;"></div>
+  `;
+  renderConsumo();
+}
+
+// Cuánto se lleva gastado del modelo este mes. No es una factura: es un
+// orden de magnitud. Quien desconfía del costo variable de la IA sufre más
+// por no poder mirarlo que por el gasto en sí, y vamos a venderle a pymes
+// que miran cada peso.
+async function renderConsumo(){
+  const linea = document.getElementById('consumo-linea');
+  if (!linea) return;
+  try{
+    const c = await llamar('/api/consumo');
+    if (!c.con_ia){
+      linea.innerHTML = `<span class="config-hint" style="margin:0;">Sin IA configurada — clasificando por palabra clave. Cargá <code>ANTHROPIC_API_KEY</code> en el <code>.env</code> para que esto funcione de verdad.</span>`;
+      return;
+    }
+    const total = c.clasificados + c.borradores + c.ajustes;
+    if (!total && !c.descubrimientos){ linea.innerHTML = ''; return; }
+    linea.innerHTML = `<span class="config-hint" style="margin:0;">Este mes: ${total} operaciones de IA · gasto estimado <strong>USD ${c.estimado_usd.toFixed(2)}</strong></span>`;
+  }catch(err){
+    linea.innerHTML = '';
+  }
+}
+
+// "Requiere acción" = espera una decisión humana: un borrador pendiente de
+// aprobación, o un mensaje que todavía no se clasificó.
+function requiereAccion(m){
+  if (!m.classification) return true;
+  return !!(m.draft && m.draft.estado === 'pendiente');
+}
+
+function renderFiltros(mensajes, filtro){
+  const cont = document.getElementById('filtros-bandeja');
+  if (!mensajes.length){ cont.innerHTML = ''; return; }
+  const nAccion = mensajes.filter(requiereAccion).length;
+  const opciones = [
+    { id: 'accion', etiqueta: `Requieren acción · ${nAccion}` },
+    { id: 'todos', etiqueta: `Todos · ${mensajes.length}` },
+  ];
+  cont.innerHTML = opciones.map(o =>
+    `<button class="filtro-btn ${o.id === filtro ? 'active' : ''}" aria-pressed="${o.id === filtro}" onclick="cambiarFiltro('${o.id}')">${escapeHtml(o.etiqueta)}</button>`
+  ).join('');
+}
+
+function esUrgente(m){
+  return !!(m.classification && m.classification.urgencia === 'alta');
+}
+
+// Lo urgente primero y, dentro de cada grupo, lo más nuevo arriba. La
+// urgencia ya la calculaba el clasificador en cada mensaje desde siempre —
+// hasta acá no se usaba en ningún lado, así que el trabajo de decidir qué
+// mirar primero seguía siendo del usuario, que es justo lo que el producto
+// venía a resolver.
+function ordenarPorPrioridad(mensajes){
+  return mensajes.slice().sort((a, b) => {
+    const ua = esUrgente(a) ? 1 : 0;
+    const ub = esUrgente(b) ? 1 : 0;
+    if (ua !== ub) return ub - ua;
+    return new Date(b.fecha || 0) - new Date(a.fecha || 0);
+  });
+}
+
+function coincideBusqueda(m, termino){
+  if (!termino) return true;
+  const t = termino.toLowerCase();
+  return [m.remitente_nombre, m.remitente_email, m.asunto, m.cuerpo]
+    .some(campo => String(campo || '').toLowerCase().includes(t));
+}
+
+function renderLista(mensajes, filtro){
+  const list = document.getElementById('list');
+
+  // Estado vacío del primer uso: antes decía «Corré "npm run seed" y
+  // recargá», que es hablarle a un programador en el primer contacto que
+  // tiene un cliente con el producto. La bienvenida de arriba ya explica
+  // los pasos, así que acá alcanza con no estorbar.
+  if (!mensajes.length){
+    list.innerHTML = `<div class="empty">Todavía no entró ningún mensaje.<br>
+      <button class="ghost" onclick="cambiarTab('config')">Ir a Configuración para conectar o importar</button></div>`;
+    return;
+  }
+
+  let visibles = filtro === 'accion' ? mensajes.filter(requiereAccion) : mensajes;
+  visibles = visibles.filter(m => coincideBusqueda(m, busquedaActiva));
+  visibles = ordenarPorPrioridad(visibles);
+
+  if (!visibles.length){
+    if (busquedaActiva){
+      list.innerHTML = `<div class="empty">Ningún mensaje coincide con “${escapeHtml(busquedaActiva)}”.
+        <button class="ghost" onclick="limpiarBusqueda()">Limpiar búsqueda</button></div>`;
+    } else {
+      list.innerHTML = `<div class="empty">Nada esperando tu revisión. <button class="ghost" onclick="cambiarFiltro('todos')">Ver todos los mensajes</button></div>`;
+    }
+    return;
+  }
+  list.innerHTML = visibles.map(renderMessage).join('');
+}
+
+function cambiarFiltro(filtro){
+  filtroActivo = filtro;
+  renderFiltros(mensajesCache, filtroActivo);
+  renderLista(mensajesCache, filtroActivo);
+}
+
+function cambiarBusqueda(valor){
+  busquedaActiva = (valor || '').trim();
+  document.getElementById('limpiar-busqueda').hidden = !busquedaActiva;
+  renderLista(mensajesCache, filtroActivo);
+}
+
+function limpiarBusqueda(){
+  const campo = document.getElementById('busqueda');
+  campo.value = '';
+  cambiarBusqueda('');
+  campo.focus();
+}
+
+// Guía del primer uso. Aparece sola mientras falte alguno de los tres pasos
+// y desaparece cuando están los tres — no es una función nueva, es poner en
+// un camino lo que ya existía disperso en las ocho secciones de
+// Configuración. Sin esto, alguien que abre ReplAI por primera vez tiene que
+// adivinar por dónde empezar.
+function renderBienvenida(messages, empresa){
+  const caja = document.getElementById('bienvenida');
+  const tieneEmpresa = !!(empresa && (empresa.nombre || empresa.rubro));
+  const tieneConocimiento = !!(empresa && (empresa.base_conocimiento || '').trim());
+  const tieneMensajes = messages.length > 0;
+
+  if (tieneEmpresa && tieneMensajes && tieneConocimiento){ caja.hidden = true; return; }
+
+  const paso = (listo, n, titulo, detalle, boton) => `
+    <div class="paso ${listo ? 'listo' : ''}">
+      <span class="paso-n">${listo ? '✓' : n}</span>
+      <div>
+        <p class="paso-t">${titulo}</p>
+        <p class="paso-d">${detalle}</p>
+        ${listo ? '' : boton}
+      </div>
+    </div>`;
+
+  caja.innerHTML = `
+    <div class="bienvenida">
+      <h2>Empecemos</h2>
+      <p>Tres pasos y ReplAI empieza a contestar tus mensajes como los contestarías vos. Se puede hacer en diez minutos.</p>
+      ${paso(tieneEmpresa, '1', 'Contanos de tu empresa',
+        'A qué te dedicás y con qué firmás. Sin esto, los borradores salen sin firma y el clasificador trabaja a ciegas.',
+        '<button class="primary" onclick="irAConfig(\'form-empresa\')">Completar</button>')}
+      ${paso(tieneMensajes, '2', 'Traé tus mensajes',
+        'Conectá tu casilla de Gmail, o importá un archivo si querés probar antes con correo viejo. Importar no consume nada.',
+        '<button class="primary" onclick="irAConfig(\'import-archivo\')">Importar o conectar</button>')}
+      ${paso(tieneConocimiento, '3', 'Contale lo que tu empresa sabe',
+        'Precios, horarios, plazos, zonas. Es el paso que más cambia todo: sin esto los borradores solo pueden decir “te confirmamos a la brevedad”.',
+        '<button class="primary" onclick="irAConfig(\'empresa-conocimiento\')">Cargar</button>')}
+    </div>`;
+  caja.hidden = false;
+}
+
+// Lleva a Configuración y deja el foco en el campo que corresponde, en vez
+// de dejar a la persona buscando en una página larga cuál de las ocho
+// secciones era.
+function irAConfig(idCampo){
+  cambiarTab('config');
+  setTimeout(() => {
+    const el = document.getElementById(idCampo);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (el.focus) el.focus({ preventScroll: true });
+  }, 120);
+}
+
+async function refresh(){
+  const list = document.getElementById('list');
+  try{
+    const [messages, clientes, categorias, empresa] = await Promise.all([
+      llamar('/api/messages'),
+      llamar('/api/clientes'),
+      llamar('/api/categorias'),
+      llamar('/api/empresa'),
+    ]);
+    clientesCache = clientes;
+    categoriasCache = categorias;
+    mensajesCache = messages;
+    empresaCache = empresa;
+    renderBienvenida(messages, empresa);
+    renderResumen(messages);
+    document.getElementById('buscador-bandeja').hidden = messages.length < 8;
+    renderFiltros(mensajesCache, filtroActivo);
+    renderLista(mensajesCache, filtroActivo);
+  }catch(err){
+    list.innerHTML = '<div class="empty">No se pudieron cargar los mensajes.</div>';
+  }
+}
+
+// Los tres botones de acción reciben el propio <button> (this) y lo
+// deshabilitan antes de esperar la respuesta — sin esto, un doble clic
+// dispara dos veces la clasificación (dos llamadas al LLM) o dos envíos.
+// El refresh() posterior siempre vuelve a pintar la fila con botones
+// nuevos y habilitados, así que no hace falta reactivarlo a mano.
+async function procesar(id, btn){
+  if (btn) btn.disabled = true;
+  try{
+    await llamar(`/api/messages/${id}/process`, { method: 'POST' });
+  } finally {
+    refresh();
+  }
+}
+
+// Aprobar es irreversible: con el envío real activado, sale un correo a un
+// cliente de verdad. El error más común no es aprobar lo incorrecto, es
+// aprobar antes de terminar de leer — por eso hay cinco segundos de gracia
+// antes de llamar a la API, como el "deshacer envío" de Gmail. Si nadie
+// cancela, recién ahí se manda.
+const SEGUNDOS_DESHACER = 5;
+let envioEnEspera = null;
+
+function cancelarEnvio(){
+  if (!envioEnEspera) return;
+  clearTimeout(envioEnEspera.timer);
+  clearInterval(envioEnEspera.intervalo);
+  envioEnEspera.barra.remove();
+  envioEnEspera = null;
+  refresh();
+  mostrarInfo('Envío cancelado. El borrador sigue pendiente.');
+}
+
+function mostrarBarraDeshacer(restante){
+  const barra = document.createElement('div');
+  barra.className = 'deshacer';
+  barra.setAttribute('role', 'status');
+  barra.innerHTML = `<span id="deshacer-texto">Enviando en ${restante}…</span><button type="button" onclick="cancelarEnvio()">Deshacer</button>`;
+  document.body.appendChild(barra);
+  return barra;
+}
+
+async function aprobar(id, btn){
+  if (envioEnEspera) return; // uno por vez: evita dos cuentas regresivas pisándose
+  if (btn) btn.disabled = true;
+  const textarea = document.getElementById(`draft-${id}`);
+  const texto = textarea.value;
+
+  let restante = SEGUNDOS_DESHACER;
+  const barra = mostrarBarraDeshacer(restante);
+  const intervalo = setInterval(() => {
+    restante -= 1;
+    const t = document.getElementById('deshacer-texto');
+    if (t) t.textContent = restante > 0 ? `Enviando en ${restante}…` : 'Enviando…';
+  }, 1000);
+
+  const timer = setTimeout(async () => {
+    clearInterval(intervalo);
+    barra.remove();
+    envioEnEspera = null;
+    try{
+      await llamar(`/api/messages/${id}/draft/approve`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ texto_editado: texto })
+      });
+    } finally {
+      refresh();
+    }
+  }, SEGUNDOS_DESHACER * 1000);
+
+  envioEnEspera = { timer, intervalo, barra, id };
+}
+
+// Pide al modelo que reescriba el borrador (más corto, más formal, más
+// cercano, o de cero). Parte del texto que la persona está viendo, no del
+// original, para que los ajustes se encadenen si aprieta dos seguidos.
+async function ajustar(id, tipo, btn){
+  const textarea = document.getElementById(`draft-${id}`);
+  const contenedor = btn ? btn.parentElement : null;
+  const botones = contenedor ? Array.from(contenedor.querySelectorAll('button')) : [];
+  botones.forEach(b => { b.disabled = true; });
+  if (btn) btn.textContent = 'Ajustando…';
+
+  try{
+    const actualizado = await llamar(`/api/messages/${id}/draft/ajustar`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ tipo, texto_actual: textarea.value })
+    });
+    // Se escribe directo en el textarea en vez de redibujar toda la lista:
+    // así el usuario ve el cambio en el mismo lugar donde estaba mirando, sin
+    // perder la posición del scroll.
+    textarea.value = actualizado.draft.texto_editado || actualizado.draft.texto;
+    const idx = mensajesCache.findIndex(m => m.id === id);
+    if (idx >= 0) mensajesCache[idx] = actualizado;
+  }catch(err){
+    /* el banner de error ya se muestra desde llamar() */
+  }finally{
+    botones.forEach(b => { b.disabled = false; });
+    if (btn) btn.textContent = { corto:'Más corto', formal:'Más formal', cercano:'Más cercano', rehacer:'Rehacer' }[tipo] || 'Ajustar';
+  }
+}
+
+async function rechazar(id, btn){
+  if (btn) btn.disabled = true;
+  try{
+    await llamar(`/api/messages/${id}/draft/reject`, { method: 'POST' });
+  } finally {
+    refresh();
+  }
+}
+
+// Corrige la categoría de un mensaje ya clasificado y regenera el borrador
+// con la categoría nueva — el borrador que resulta SIEMPRE queda pendiente
+// de aprobación, nunca se auto-envía solo por corregir la categoría (aunque
+// haya una regla que aplicaría a la categoría nueva): es una corrección
+// manual, la revisa una persona antes de que salga.
+async function reclasificar(id, btn){
+  const select = document.getElementById(`reclasif-${id}`);
+  if (btn) btn.disabled = true;
+  try{
+    await llamar(`/api/messages/${id}/reclassify`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ categoria: select.value }),
+    });
+  } finally {
+    refresh();
+  }
+}
+
+async function agregarMensaje(ev){
+  ev.preventDefault();
+  await llamar('/api/messages', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      remitente_nombre: document.getElementById('nm-nombre').value.trim(),
+      remitente_email: document.getElementById('nm-email').value.trim(),
+      asunto: document.getElementById('nm-asunto').value.trim(),
+      cuerpo: document.getElementById('nm-cuerpo').value.trim(),
+    }),
+  });
+  document.getElementById('form-nuevo-mensaje').reset();
+  refresh();
+  return false;
+}
+
+/* ---------------- Configuración: categorías (motor de reglas de negocio) ---------------- */
+
+function renderCategorias(categorias){
+  const cont = document.getElementById('lista-categorias');
+  if (!categorias.length){
+    cont.innerHTML = '<div class="empty">No hay categorías cargadas — el clasificador no va a poder asignar nada.</div>';
+    return;
+  }
+  cont.innerHTML = categorias.map(c => `
+    <div class="config-row">
+      <div class="info">
+        <div class="primary-line"><code>${escapeHtml(c.id)}</code> <span class="${c.genera_borrador ? 'badge-on' : 'badge-off'}">${c.genera_borrador ? 'genera borrador' : 'sin borrador'}</span></div>
+        <div class="secondary-line">${escapeHtml(c.descripcion)}${c.deriva_a ? ` · deriva a ${escapeHtml(c.deriva_a)}` : ''}</div>
+      </div>
+      <div class="row-actions">
+        <button class="ghost" onclick='editarCategoria(${escapeHtml(JSON.stringify(c))})'>Editar</button>
+        <button class="ghost" onclick="eliminarCategoria('${attrJs(c.id)}')">Eliminar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function editarCategoria(c){
+  document.getElementById('categoria-id').value = c.id;
+  document.getElementById('categoria-id').disabled = true;
+  document.getElementById('categoria-descripcion').value = c.descripcion || '';
+  document.getElementById('categoria-deriva').value = c.deriva_a || '';
+  document.getElementById('categoria-genera-borrador').checked = !!c.genera_borrador;
+  document.getElementById('categoria-editing-note').hidden = false;
+  document.getElementById('categoria-cancel-btn').hidden = false;
+  document.getElementById('categoria-id').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function cancelarEdicionCategoria(){
+  document.getElementById('form-categoria').reset();
+  document.getElementById('categoria-id').disabled = false;
+  document.getElementById('categoria-genera-borrador').checked = true;
+  document.getElementById('categoria-editing-note').hidden = true;
+  document.getElementById('categoria-cancel-btn').hidden = true;
+}
+
+async function guardarCategoria(ev){
+  ev.preventDefault();
+  const id = document.getElementById('categoria-id').value.trim();
+  const editando = document.getElementById('categoria-id').disabled;
+  const payload = {
+    descripcion: document.getElementById('categoria-descripcion').value.trim(),
+    deriva_a: document.getElementById('categoria-deriva').value.trim() || null,
+    genera_borrador: document.getElementById('categoria-genera-borrador').checked,
+  };
+  if (editando){
+    await llamar(`/api/categorias/${encodeURIComponent(id)}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  } else {
+    await llamar('/api/categorias', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id, ...payload }) });
+  }
+  cancelarEdicionCategoria();
+  refreshConfig();
+  return false;
+}
+
+async function eliminarCategoria(id){
+  if (!confirm(`¿Eliminar la categoría "${id}"? Los correos ya clasificados con ella no cambian, pero el clasificador deja de poder usarla.`)) return;
+  await llamar(`/api/categorias/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  refreshConfig();
+}
+
+/* ---------------- Configuración: clientes ---------------- */
+
+function renderClientes(clientes){
+  const cont = document.getElementById('lista-clientes');
+  if (!clientes.length){
+    cont.innerHTML = '<div class="empty">Ningún cliente tiene todavía una condición comercial cargada.</div>';
+    return;
+  }
+  cont.innerHTML = clientes.map(c => {
+    const tonoChip = c.tono ? ` <span class="badge-on">${c.tono === 'formal' ? 'formal' : 'informal'}</span>` : '';
+    return `
+    <div class="config-row">
+      <div class="info">
+        <div class="primary-line">${escapeHtml(c.nombre)} — ${escapeHtml(c.descuento_pct)}%${c.cliente_desde ? ` <span class="secondary-line">· cliente desde ${escapeHtml(c.cliente_desde)}</span>` : ''}${tonoChip}</div>
+        <div class="secondary-line">${escapeHtml(c.remitente_email)}${c.notas ? ' · ' + escapeHtml(c.notas) : ''}${c.firma ? ' · firma: ' + escapeHtml(c.firma) : ''}</div>
+      </div>
+      <div class="row-actions">
+        <button class="ghost" onclick='editarCliente(${escapeHtml(JSON.stringify(c))})'>Editar</button>
+        <button class="ghost" onclick="eliminarCliente('${attrJs(c.remitente_email)}')">Eliminar</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+}
+
+function editarCliente(c){
+  document.getElementById('cliente-email').value = c.remitente_email;
+  document.getElementById('cliente-email').disabled = true;
+  document.getElementById('cliente-nombre').value = c.nombre || '';
+  document.getElementById('cliente-descuento').value = c.descuento_pct;
+  document.getElementById('cliente-desde').value = c.cliente_desde || '';
+  document.getElementById('cliente-notas').value = c.notas || '';
+  document.getElementById('cliente-tono').value = c.tono || '';
+  document.getElementById('cliente-firma').value = c.firma || '';
+  document.getElementById('cliente-frases').value = c.frases_habituales || '';
+  document.getElementById('cliente-editing-note').hidden = false;
+  document.getElementById('cliente-cancel-btn').hidden = false;
+  document.getElementById('cliente-email').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function cancelarEdicionCliente(){
+  document.getElementById('form-cliente').reset();
+  document.getElementById('cliente-email').disabled = false;
+  document.getElementById('cliente-editing-note').hidden = true;
+  document.getElementById('cliente-cancel-btn').hidden = true;
+}
+
+async function guardarCliente(ev){
+  ev.preventDefault();
+  const email = document.getElementById('cliente-email').value.trim();
+  await llamar(`/api/clientes/${encodeURIComponent(email)}`, {
+    method: 'PUT',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      nombre: document.getElementById('cliente-nombre').value.trim(),
+      descuento_pct: document.getElementById('cliente-descuento').value,
+      cliente_desde: document.getElementById('cliente-desde').value.trim(),
+      notas: document.getElementById('cliente-notas').value.trim(),
+      tono: document.getElementById('cliente-tono').value,
+      firma: document.getElementById('cliente-firma').value.trim(),
+      frases_habituales: document.getElementById('cliente-frases').value.trim(),
+    }),
+  });
+  cancelarEdicionCliente();
+  refreshConfig();
+  return false;
+}
+
+async function eliminarCliente(email){
+  if (!confirm(`¿Eliminar la condición comercial de ${email}?`)) return;
+  await llamar(`/api/clientes/${encodeURIComponent(email)}`, { method: 'DELETE' });
+  refreshConfig();
+}
+
+/* ---------------- Configuración: ofertas ---------------- */
+
+function renderOfertas(ofertas){
+  const cont = document.getElementById('lista-ofertas');
+  if (!ofertas.length){
+    cont.innerHTML = '<div class="empty">No hay ofertas cargadas todavía.</div>';
+    return;
+  }
+  cont.innerHTML = ofertas.map(o => `
+    <div class="config-row">
+      <div class="info">
+        <div class="primary-line">${escapeHtml(o.nombre)} — ${escapeHtml(o.descuento_pct)}% <span class="${o.activa ? 'badge-on' : 'badge-off'}">${o.activa ? 'activa' : 'inactiva'}</span></div>
+        <div class="secondary-line">${escapeHtml(o.descripcion || '')}</div>
+      </div>
+      <div class="row-actions">
+        <button class="ghost" onclick="toggleOferta('${attrJs(o.id)}', ${!o.activa})">${o.activa ? 'Desactivar' : 'Activar'}</button>
+        <button class="ghost" onclick='editarOferta(${escapeHtml(JSON.stringify(o))})'>Editar</button>
+        <button class="ghost" onclick="eliminarOferta('${attrJs(o.id)}')">Eliminar</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function editarOferta(o){
+  document.getElementById('oferta-id').value = o.id;
+  document.getElementById('oferta-nombre').value = o.nombre;
+  document.getElementById('oferta-descuento').value = o.descuento_pct;
+  document.getElementById('oferta-descripcion').value = o.descripcion || '';
+  document.getElementById('oferta-activa').checked = !!o.activa;
+  document.getElementById('oferta-editing-note').hidden = false;
+  document.getElementById('oferta-cancel-btn').hidden = false;
+  document.getElementById('oferta-nombre').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function cancelarEdicionOferta(){
+  document.getElementById('form-oferta').reset();
+  document.getElementById('oferta-id').value = '';
+  document.getElementById('oferta-activa').checked = true;
+  document.getElementById('oferta-editing-note').hidden = true;
+  document.getElementById('oferta-cancel-btn').hidden = true;
+}
+
+async function guardarOferta(ev){
+  ev.preventDefault();
+  const id = document.getElementById('oferta-id').value;
+  const payload = {
+    nombre: document.getElementById('oferta-nombre').value.trim(),
+    descripcion: document.getElementById('oferta-descripcion').value.trim(),
+    descuento_pct: document.getElementById('oferta-descuento').value,
+    activa: document.getElementById('oferta-activa').checked,
+  };
+  if (id){
+    await llamar(`/api/ofertas/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  } else {
+    await llamar('/api/ofertas', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  }
+  cancelarEdicionOferta();
+  refreshConfig();
+  return false;
+}
+
+async function toggleOferta(id, nuevoValor){
+  await llamar(`/api/ofertas/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ activa: nuevoValor }) });
+  refreshConfig();
+}
+
+async function eliminarOferta(id){
+  if (!confirm('¿Eliminar esta oferta?')) return;
+  await llamar(`/api/ofertas/${id}`, { method: 'DELETE' });
+  refreshConfig();
+}
+
+/* ---------------- Configuración: casilla de Gmail ---------------- */
+
+async function refreshGmailStatus(){
+  let estado;
+  try{
+    estado = await llamar('/api/gmail/status');
+  }catch(err){ return; }
+
+  // Barra compacta arriba de la Bandeja: solo aparece si hay una casilla
+  // conectada, para poder sincronizar sin tener que ir a Configuración.
+  const barra = document.getElementById('gmail-status-bar');
+  barra.innerHTML = estado.conectado
+    ? `<div class="config-row" style="margin-bottom:16px;">
+        <div class="info"><span class="primary-line">Gmail conectado</span> <span class="secondary-line">· ${escapeHtml(estado.email)}</span></div>
+        <button class="ghost" onclick="sincronizarGmail(this)">Sincronizar ahora</button>
+      </div>`
+    : '';
+
+  const envioLine = estado.envio_real_activado
+    ? '<div class="secondary-line">Envío real: <strong style="color:var(--danger)">ACTIVADO</strong> — un correo aprobado (o auto-enviado por regla) sale de verdad por Gmail.</div>'
+    : '<div class="secondary-line">Envío real: <strong>desactivado (modo de prueba)</strong> — aprobar o auto-enviar solo simula el envío, no sale nada real. Se activa con GMAIL_ENVIO_REAL=true en el .env.</div>';
+
+  const box = document.getElementById('gmail-config-box');
+  if (!estado.credenciales_configuradas){
+    box.innerHTML = `<div class="info"><span class="secondary-line">Faltan las credenciales de Google en el .env (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / GOOGLE_REDIRECT_URI) — ver .env.example.</span></div>`;
+  } else if (estado.conectado){
+    box.innerHTML = `
+      <div class="info"><span class="primary-line">Conectado como ${escapeHtml(estado.email)}</span> <span class="badge-on">activo</span>${envioLine}</div>
+      <div class="row-actions">
+        <button class="ghost" onclick="sincronizarGmail(this)">Sincronizar ahora</button>
+        <button class="ghost" onclick="desconectarGmail()">Desconectar</button>
+      </div>
+    `;
+  } else {
+    box.innerHTML = `
+      <div class="info"><span class="secondary-line">Ninguna casilla conectada todavía.</span>${envioLine}</div>
+      <div class="row-actions"><button class="primary" onclick="location.href='/api/gmail/auth'">Conectar Gmail</button></div>
+    `;
+  }
+}
+
+async function sincronizarGmail(btn){
+  if (btn) btn.disabled = true;
+  try{
+    const resultado = await llamar('/api/gmail/sync', { method: 'POST' });
+    mostrarInfo(`Se importaron ${resultado.importados} correo(s) nuevo(s) de Gmail.`);
+  } finally {
+    if (btn) btn.disabled = false;
+    refresh();
+  }
+}
+
+async function desconectarGmail(){
+  if (!confirm('¿Desconectar esta casilla de Gmail? Vas a tener que volver a autorizarla para sincronizar de nuevo.')) return;
+  await llamar('/api/gmail/disconnect', { method: 'POST' });
+  refreshGmailStatus();
+}
+
+// Al volver del consentimiento de Google (?gmail=conectado o ?gmail_error=...)
+// mostramos el resultado y limpiamos la URL para no repetirlo si se recarga.
+function manejarRetornoDeGmail(){
+  const params = new URLSearchParams(location.search);
+  if (params.get('gmail') === 'conectado' || params.get('gmail_error')){
+    if (params.get('gmail_error')) mostrarError('No se pudo conectar Gmail: ' + params.get('gmail_error'));
+    else mostrarInfo('Casilla de Gmail conectada correctamente.');
+    history.replaceState({}, '', location.pathname);
+  }
+}
+
+/* ---------------- Configuración: WhatsApp (prototipo) ---------------- */
+
+async function refreshWhatsappStatus(){
+  let estado;
+  try{
+    estado = await llamar('/api/whatsapp/status');
+  }catch(err){ return; }
+
+  const envioLine = estado.envio_real_activado
+    ? '<div class="secondary-line">Envío real: <strong style="color:var(--danger)">ACTIVADO</strong> — un mensaje aprobado (o auto-enviado por regla) sale de verdad por WhatsApp.</div>'
+    : '<div class="secondary-line">Envío real: <strong>desactivado (modo de prueba)</strong> — aprobar o auto-enviar solo simula el envío. Se activa con WHATSAPP_ENVIO_REAL=true en el .env.</div>';
+
+  const box = document.getElementById('whatsapp-config-box');
+  if (!estado.configurado){
+    box.innerHTML = `<div class="info"><span class="secondary-line">Faltan las credenciales de Twilio en el .env (TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN / TWILIO_WHATSAPP_NUMBER) — ver .env.example. Mientras tanto podés seguir probando el flujo con "Simular un mensaje entrante" acá abajo.</span></div>`;
+  } else {
+    box.innerHTML = `
+      <div class="info"><span class="primary-line">Configurado</span> <span class="badge-on">${escapeHtml(estado.numero)}</span>${envioLine}</div>
+      <div class="secondary-line" style="margin-top:6px;">El webhook entrante tiene que apuntar a <code>/api/whatsapp/webhook</code> desde la consola de Twilio (ver .env.example).</div>
+    `;
+  }
+}
+
+async function simularWhatsapp(ev){
+  ev.preventDefault();
+  await llamar('/api/whatsapp/test-incoming', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({
+      remitente_nombre: document.getElementById('wa-nombre').value.trim(),
+      remitente_telefono: document.getElementById('wa-telefono').value.trim(),
+      cuerpo: document.getElementById('wa-cuerpo').value.trim(),
+    }),
+  });
+  document.getElementById('form-whatsapp-prueba').reset();
+  mostrarInfo('Mensaje de WhatsApp simulado — revisalo en la pestaña Bandeja.');
+  return false;
+}
+
+/* ---------------- Configuración: reglas de automatización ---------------- */
+
+function renderReglas(reglas){
+  const cont = document.getElementById('lista-reglas');
+  if (!reglas.length){
+    cont.innerHTML = '<div class="empty">No hay reglas de automatización cargadas — todo pasa por aprobación humana.</div>';
+    return;
+  }
+  cont.innerHTML = reglas.map(r => {
+    const cats = (r.categorias && r.categorias.length) ? r.categorias.join(', ') : 'todas las categorías';
+    const forzado = r.categoria_forzada ? ` · fuerza categoría "${escapeHtml(r.categoria_forzada)}"` : '';
+    return `
+      <div class="config-row">
+        <div class="info">
+          <div class="primary-line">${escapeHtml(r.remitente_email)} <span class="${r.auto_enviar ? 'badge-on' : 'badge-off'}">${r.auto_enviar ? 'auto-envía' : 'no auto-envía'}</span></div>
+          <div class="secondary-line">Aplica a: ${escapeHtml(cats)}${forzado}${r.nota ? ' · ' + escapeHtml(r.nota) : ''}</div>
+        </div>
+        <div class="row-actions">
+          <button class="ghost" onclick='editarRegla(${escapeHtml(JSON.stringify(r))})'>Editar</button>
+          <button class="ghost" onclick="eliminarRegla('${attrJs(r.id)}')">Eliminar</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function editarRegla(r){
+  document.getElementById('regla-id').value = r.id;
+  document.getElementById('regla-remitente').value = r.remitente_email;
+  document.getElementById('regla-forzar').value = r.categoria_forzada || '';
+  document.getElementById('regla-nota').value = r.nota || '';
+  document.getElementById('regla-auto-enviar').checked = !!r.auto_enviar;
+  document.querySelectorAll('.regla-cat').forEach(chk => {
+    chk.checked = (r.categorias || []).includes(chk.value);
+  });
+  document.getElementById('regla-editing-note').hidden = false;
+  document.getElementById('regla-cancel-btn').hidden = false;
+  document.getElementById('regla-remitente').scrollIntoView({behavior:'smooth', block:'center'});
+}
+
+function cancelarEdicionRegla(){
+  document.getElementById('form-regla').reset();
+  document.getElementById('regla-id').value = '';
+  document.getElementById('regla-editing-note').hidden = true;
+  document.getElementById('regla-cancel-btn').hidden = true;
+}
+
+async function guardarRegla(ev){
+  ev.preventDefault();
+  const id = document.getElementById('regla-id').value;
+  const categorias = Array.from(document.querySelectorAll('.regla-cat:checked')).map(c => c.value);
+  const payload = {
+    remitente_email: document.getElementById('regla-remitente').value.trim(),
+    categoria_forzada: document.getElementById('regla-forzar').value || null,
+    categorias,
+    auto_enviar: document.getElementById('regla-auto-enviar').checked,
+    nota: document.getElementById('regla-nota').value.trim(),
+  };
+  if (id){
+    await llamar(`/api/reglas/${id}`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  } else {
+    await llamar('/api/reglas', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  }
+  cancelarEdicionRegla();
+  refreshConfig();
+  return false;
+}
+
+async function eliminarRegla(id){
+  if (!confirm('¿Eliminar esta regla de automatización?')) return;
+  await llamar(`/api/reglas/${id}`, { method: 'DELETE' });
+  refreshConfig();
+}
+
+async function refreshConfig(){
+  try{
+    const [clientes, ofertas, reglas, categorias, empresa] = await Promise.all([
+      llamar('/api/clientes'),
+      llamar('/api/ofertas'),
+      llamar('/api/reglas'),
+      llamar('/api/categorias'),
+      llamar('/api/empresa'),
+    ]);
+    clientesCache = clientes;
+    renderClientes(clientes);
+    renderOfertas(ofertas);
+    renderReglas(reglas);
+    renderCategorias(categorias);
+    renderEmpresa(empresa);
+  }catch(err){ /* el banner de error ya se muestra desde llamar() */ }
+}
+
+/* ---------------- Tu empresa ---------------- */
+
+// El perfil no se guarda solo: se llena un formulario y se aprieta Guardar,
+// igual que el resto de Configuración. Lo único distinto es que este se
+// carga al abrir la pestaña (no se lista, se edita en el lugar).
+function renderEmpresa(empresa){
+  const e = empresa || {};
+  document.getElementById('empresa-nombre').value = e.nombre || '';
+  document.getElementById('empresa-rubro').value = e.rubro || '';
+  document.getElementById('empresa-firma').value = e.firma || '';
+  document.getElementById('empresa-tono').value = e.tono || 'informal';
+  document.getElementById('empresa-conocimiento').value = e.base_conocimiento || '';
+}
+
+async function guardarEmpresa(event){
+  event.preventDefault();
+  const cuerpo = {
+    nombre: document.getElementById('empresa-nombre').value.trim(),
+    rubro: document.getElementById('empresa-rubro').value.trim(),
+    firma: document.getElementById('empresa-firma').value.trim(),
+    tono: document.getElementById('empresa-tono').value,
+    base_conocimiento: document.getElementById('empresa-conocimiento').value,
+  };
+  try{
+    await llamar('/api/empresa', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cuerpo),
+    });
+    const aviso = document.getElementById('empresa-guardado');
+    aviso.hidden = false;
+    setTimeout(() => { aviso.hidden = true; }, 2500);
+    empresaCache = cuerpo;
+
+    // Guardar el perfil no tenía ninguna consecuencia visible: los borradores
+    // que ya estaban esperando seguían igual, así que no había forma de ver
+    // que llenar la base de conocimiento hubiera servido para algo — y por
+    // eso nadie la seguía llenando. Ofrecer rehacerlos convierte el guardado
+    // en la demostración más directa de para qué sirve.
+    const pendientes = mensajesCache.filter(m => m.draft && m.draft.estado === 'pendiente').length;
+    if (pendientes && confirm(`Perfil guardado.\n\nTenés ${pendientes} borrador(es) esperando aprobación que se generaron sin esta información. ¿Los rehago con lo que acabás de cargar?`)){
+      await regenerarPendientes();
+    } else {
+      mostrarInfo('Perfil guardado. Los borradores que se generen de ahora en más lo van a usar.');
+    }
+  }catch(err){ /* ya se avisó */ }
+  return false;
+}
+
+async function regenerarPendientes(){
+  mostrarInfo('Rehaciendo borradores…');
+  try{
+    const res = await llamar('/api/borradores/regenerar-pendientes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    await refresh();
+    cambiarTab('bandeja');
+    mostrarInfo(`${res.regenerados} borrador(es) rehechos con la información de tu empresa.`);
+  }catch(err){ /* ya se avisó */ }
+}
+
+/* ---------------- Importar mensajes ---------------- */
+
+function estadoImport(texto, esError){
+  const caja = document.getElementById('import-estado');
+  caja.textContent = texto || '';
+  caja.style.color = esError ? 'var(--danger)' : 'var(--muted)';
+}
+
+async function enviarImportacion(contenido){
+  if(!contenido || !contenido.trim()){
+    estadoImport('No hay nada para importar.', true);
+    return;
+  }
+  estadoImport('Importando…');
+  try{
+    const res = await llamar('/api/mensajes/importar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contenido }),
+    });
+    estadoImport(`${res.importados} mensajes importados. Ya podés proponer categorías con ellos (más abajo).`);
+    mostrarInfo(`${res.importados} mensajes importados, sin clasificar todavía.`);
+    refresh();
+  }catch(err){
+    estadoImport('No se pudo importar. Revisá el formato del archivo.', true);
+  }
+}
+
+// Los .mbox de Google Takeout pesan varios MB: se leen en el navegador y se
+// mandan como texto, sin subida multipart, para no sumar dependencias al
+// servidor por una función que se usa una vez por cliente.
+function importarArchivo(event){
+  const archivo = event.target.files && event.target.files[0];
+  if(!archivo) return;
+  const MAX_MB = 20;
+  if(archivo.size > MAX_MB * 1024 * 1024){
+    estadoImport(`El archivo pesa más de ${MAX_MB} MB. Probá con una exportación más acotada (por ejemplo, filtrando por fecha en Google Takeout).`, true);
+    event.target.value = '';
+    return;
+  }
+  estadoImport(`Leyendo ${archivo.name}…`);
+  const lector = new FileReader();
+  lector.onload = () => { enviarImportacion(String(lector.result || '')); event.target.value = ''; };
+  lector.onerror = () => { estadoImport('No se pudo leer el archivo.', true); event.target.value = ''; };
+  lector.readAsText(archivo);
+}
+
+function importarTextoPegado(){
+  const campo = document.getElementById('import-texto');
+  enviarImportacion(campo.value).then(() => { campo.value = ''; });
+}
+
+async function borrarImportados(){
+  if(!confirm('Esto borra todos los mensajes que importaste de un archivo. Los que llegaron por Gmail o WhatsApp no se tocan. ¿Seguir?')) return;
+  try{
+    const res = await llamar('/api/mensajes/importados', { method: 'DELETE' });
+    estadoImport(`${res.borrados} mensajes importados eliminados.`);
+    mostrarInfo(`${res.borrados} mensajes importados eliminados.`);
+    refresh();
+  }catch(err){ /* ya se avisó */ }
+}
+
+/* ---------------- Descubrimiento de categorías ---------------- */
+
+let propuestaActual = null;
+
+async function descubrirCategorias(){
+  const boton = document.getElementById('btn-descubrir');
+  const estado = document.getElementById('descubrir-estado');
+  boton.disabled = true;
+  estado.hidden = false;
+  estado.textContent = 'Leyendo tus mensajes… (puede tardar hasta un minuto)';
+  try{
+    propuestaActual = await llamar('/api/categorias/descubrir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    renderPropuesta(propuestaActual);
+    estado.textContent = `Analizados ${propuestaActual.analizados} mensajes.`;
+  }catch(err){
+    estado.hidden = true;
+  }finally{
+    boton.disabled = false;
+  }
+}
+
+function renderPropuesta(propuesta){
+  const caja = document.getElementById('propuesta-categorias');
+  if(!propuesta || !propuesta.categorias.length){ caja.hidden = true; return; }
+
+  const filas = propuesta.categorias.map((c, i) => `
+    <div class="config-row">
+      <div class="info" style="flex:1 1 auto;">
+        <span class="primary-line">
+          <label class="checkbox-item" style="display:inline-flex; gap:8px;">
+            <input type="checkbox" class="propuesta-check" data-idx="${i}" checked>
+            <code>${escapeHtml(c.id)}</code>
+          </label>
+          ${c.porcentaje ? `<span class="chip-descuento" style="margin-left:8px;">${c.porcentaje}%</span>` : ''}
+          ${c.genera_borrador ? '<span class="badge-on" style="margin-left:6px;">genera borrador</span>' : '<span class="badge-off" style="margin-left:6px;">sin borrador</span>'}
+        </span>
+        <span class="secondary-line">${escapeHtml(c.descripcion)}</span>
+        ${c.deriva_a ? `<span class="secondary-line">Deriva a: ${escapeHtml(c.deriva_a)}</span>` : ''}
+        ${c.ejemplo ? `<span class="secondary-line" style="opacity:.8;">Ejemplo real: “${escapeHtml(c.ejemplo)}”</span>` : ''}
+      </div>
+    </div>`).join('');
+
+  caja.innerHTML = `
+    <form class="config-form" onsubmit="return aplicarPropuesta(event)" style="margin-bottom:14px;">
+      <div class="form-title">Propuesta a partir de ${propuesta.analizados} mensajes tuyos</div>
+      ${propuesta.observaciones ? `<p class="config-hint">${escapeHtml(propuesta.observaciones)}</p>` : ''}
+      <div class="config-list">${filas}</div>
+      <p class="config-hint" style="margin-top:10px;">
+        Destildá las que no te sirvan. Después de aplicarlas podés editar cualquiera desde la lista de abajo.
+      </p>
+      <div class="form-actions">
+        <button type="submit" class="primary">Reemplazar mis categorías por estas</button>
+        <button type="button" onclick="aplicarPropuesta(event, true)">Agregar sin borrar las actuales</button>
+        <button type="button" class="ghost" onclick="descartarPropuesta()">Descartar</button>
+      </div>
+    </form>`;
+  caja.hidden = false;
+}
+
+function descartarPropuesta(){
+  propuestaActual = null;
+  const caja = document.getElementById('propuesta-categorias');
+  caja.hidden = true;
+  caja.innerHTML = '';
+  document.getElementById('descubrir-estado').hidden = true;
+}
+
+async function aplicarPropuesta(event, agregar){
+  if(event && event.preventDefault) event.preventDefault();
+  if(!propuestaActual) return false;
+
+  const elegidas = Array.from(document.querySelectorAll('.propuesta-check'))
+    .filter(ch => ch.checked)
+    .map(ch => propuestaActual.categorias[Number(ch.dataset.idx)]);
+
+  if(!elegidas.length){
+    mostrarError('No seleccionaste ninguna categoría.');
+    return false;
+  }
+  const reemplazar = !agregar;
+  if(reemplazar && !confirm(`Esto reemplaza tus ${'categorías actuales'} por las ${elegidas.length} seleccionadas. Los mensajes ya clasificados no se borran, pero su categoría vieja puede dejar de existir. ¿Seguir?`)) return false;
+
+  try{
+    await llamar('/api/categorias/aplicar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ categorias: elegidas, reemplazar }),
+    });
+    descartarPropuesta();
+    refreshConfig();
+    mostrarInfo(`${elegidas.length} categorías guardadas. Los próximos mensajes se clasifican con estas.`);
+  }catch(err){ /* ya se avisó */ }
+  return false;
+}
+
+/* ---------------- Auditoría ---------------- */
+
+const TIPO_AUDITORIA_LABEL = {
+  mensaje_importado: 'Correo importado',
+  clasificado: 'Clasificado',
+  borrador_generado: 'Borrador generado',
+  aprobado_y_enviado: 'Aprobado y enviado',
+  rechazado: 'Rechazado',
+  auto_enviado: 'Auto-enviado por regla',
+  auto_envio_fallido: 'Auto-envío falló',
+  sync_gmail: 'Sincronización con Gmail',
+  agente_ejecutado: 'Agente (tool calling)',
+};
+
+function renderAuditoria(entradas, mensajesPorId){
+  const cont = document.getElementById('lista-auditoria');
+  if (!entradas.length){
+    cont.innerHTML = '<div class="empty">Todavía no hay actividad registrada.</div>';
+    return;
+  }
+  cont.innerHTML = entradas.map(e => {
+    const msg = e.message_id ? mensajesPorId[e.message_id] : null;
+    const quien = msg ? `${escapeHtml(msg.remitente_nombre)} — ${escapeHtml(msg.asunto)}` : escapeHtml(e.message_id || '');
+    const fecha = new Date(e.fecha).toLocaleString('es-UY');
+    return `
+      <div class="config-row">
+        <div class="info">
+          <div class="primary-line">${escapeHtml(TIPO_AUDITORIA_LABEL[e.tipo] || e.tipo)} <span class="secondary-line">· ${escapeHtml(e.actor)}</span></div>
+          <div class="secondary-line">${escapeHtml(fecha)}${quien ? ' · ' + quien : ''}${e.detalle ? ' · ' + escapeHtml(e.detalle) : ''}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function refreshAuditoria(){
+  const cont = document.getElementById('lista-auditoria');
+  try{
+    const [entradas, mensajes] = await Promise.all([
+      llamar('/api/auditoria?limit=200'),
+      llamar('/api/messages'),
+    ]);
+    const mensajesPorId = Object.fromEntries(mensajes.map(m => [m.id, m]));
+    renderAuditoria(entradas, mensajesPorId);
+  }catch(err){
+    cont.innerHTML = '<div class="empty">No se pudo cargar la auditoría.</div>';
+  }
+}
+
+manejarRetornoDeGmail();
+refresh();
+refreshGmailStatus();
+</script>
+</body>
+</html>

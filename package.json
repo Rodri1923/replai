@@ -1,0 +1,21 @@
+{
+  "name": "replai-mvp",
+  "version": "0.1.0",
+  "description": "ReplAI — MVP del módulo de automatización de correo con IA — datos simulados de Distribuidora Demo, listo para reemplazar por Gmail API + LLM real.",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/data/seed.js",
+    "test": "node --test tests/*.test.js",
+    "mcp": "node src/mcp/server.js",
+    "eval": "node evals/run.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.32.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "googleapis": "^180.0.0"
+  }
+}

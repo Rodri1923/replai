@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 200" role="img" aria-label="ReplAI">
+  <title>ReplAI</title>
+  <!-- Misma pieza que lockup.svg, para usar sobre fondos oscuros: el nombre
+       pasa a blanco (el "AI" mantiene el azul de marca, que se distingue
+       bien sobre oscuro). Ver lockup.svg para las notas de uso. -->
+  <g transform="translate(-26.5,-11.1) scale(0.4)">
+    <g transform="translate(0,724) scale(0.1,-0.1)" fill="#0056D6" stroke="none">
+      <path d="M6790 5279 l-65 -20 -1185 -1185 c-652 -652 -1193 -1190 -1202 -1195
+-11 -6 -24 -6 -35 0 -10 5 -198 191 -418 412 -338 340 -408 406 -455 428 -152
+69 -323 8 -400 -143 -32 -63 -35 -77 -34 -150 0 -66 5 -90 25 -128 33 -63
+1175 -1231 1233 -1260 50 -26 144 -28 198 -5 53 22 2724 2701 2756 2764 47 90
+47 214 2 308 -28 58 -101 129 -164 160 -75 37 -170 42 -256 14z"/>
+    </g>
+  </g>
+  <text x="258" y="112"
+        font-family="'Archivo', 'Helvetica Neue', Arial, sans-serif"
+        font-size="92" font-weight="600" letter-spacing="-2.5"
+        dominant-baseline="central">
+    <tspan fill="#FFFFFF">Repl</tspan><tspan fill="#4D8AFF">AI</tspan>
+  </text>
+</svg>
