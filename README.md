@@ -1,5 +1,7 @@
 # ReplAI — MVP del módulo de automatización de correo con IA
 
+[![CI](https://github.com/Rodri1923/replai/actions/workflows/ci.yml/badge.svg)](https://github.com/Rodri1923/replai/actions/workflows/ci.yml)
+
 MVP funcional (no solo maqueta) del primer módulo de una plataforma para distribuidoras: clasifica correos, extrae datos, genera un borrador de respuesta y lo deja pendiente de aprobación humana antes de "enviarlo". Usa datos ficticios de Distribuidora Demo para poder probar el flujo completo sin depender todavía de credenciales reales de Gmail ni de una API de LLM.
 
 Ver `docs/AGENTE_RESUMEN.md` para cómo funciona el agente.
